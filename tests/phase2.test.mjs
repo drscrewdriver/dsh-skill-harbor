@@ -43,8 +43,8 @@ test('isAllowedPath: 空 allowlist 一律拒（未扫描 ≠ 可写）', () => {
 test('isAllowedPath: 命中 allowlist 才放行，且先过 safePath', () => {
   const allowed = ['C:\\skills\\a\\SKILL.md']
   assert.equal(isAllowedPath('C:\\skills\\a\\SKILL.md', allowed).ok, true)
-  // Windows 大小写不敏感
-  assert.equal(isAllowedPath('c:\\skills\\A\\skill.md', allowed).ok, true)
+  // Windows 大小写不敏感：显式传 caseInsensitive，断言跨平台确定（不依赖跑测机平台）
+  assert.equal(isAllowedPath('c:\\skills\\A\\skill.md', allowed, { caseInsensitive: true }).ok, true)
   assert.equal(isAllowedPath('C:\\skills\\b\\SKILL.md', allowed).reason, 'not-in-allowlist')
   // 即使命中 allowlist 也要过 safePath
   assert.equal(isAllowedPath('/a/../SKILL.md', allowed).reason, 'parent-traversal')
