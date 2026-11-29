@@ -1,0 +1,255 @@
+/**
+ * 路由注册总装 —— 所有 HTTP 入口在这里一次性挂上。
+ *
+ * 设计要点：
+ * - 前缀统一 `/dsh-skill-harbor/api`，写操作全部要求 CSRF 头
+ * - 写路由只接受 `snapshot.allowlist` 里的路径（不是请求里带来的任意路径）
+ * - 面板席位在 Phase 2 是独立 api + 客户端渲染，不注册 settings tab
+ */
+import { writeFileSync, renameSync, unlinkSync, existsSync } from 'node:fs'
+
+import { ROUTE_PREFIX, guarded, sendJson } from './guard.js'
+import { buildSnapshot, readSkillBody } from './store.js'
+import { isAllowedPath, safePath, isSkillMarkdown } from './safe-path.js'
+import { FILE_STATE, isWritable } from '../collect/observe.js'
+import { extractSkillMeta } from '../collect/frontmatter.js'
+
+/** 关闭/开启模型的 frontmatter 键。 */
+const DISABLE_KEY = 'disable-model-invocation'
+
+/** 在正文里切换 `disable-model-invocation`，保留其余内容原样。 */
+export function setModelInvocation(text, enabled) {
+  const line = enabled ? 'false' : 'true'
+  const prefixed = /^(---\r?\n)([\s\S]*?)(\r?\n---)/.exec(text)
+
+  if (prefixed === null) {
+    // 没有 frontmatter：新建一个
+    return `---\n${DISABLE_KEY}: ${line}\n---\n${text}`
+  }
+
+  const head = prefixed[2]
+  const entry = `${DISABLE_KEY}: ${line}`
+  const existing = new RegExp(`^${DISABLE_KEY}\\s*:.*$`, 'm')
+
+  const nextHead = existing.test(head)
+    ? head.replace(existing, entry)
+    : `${head}${head.trim() === '' ? '' : '\n'}${entry}`
+
+  return `${prefixed[1]}${nextHead}${prefixed[3]}${text.slice(prefixed[0].length)}`
+}
+
+/** 原子写：先写临时文件再 rename，避免半截文件。 */
+function atomicWrite(path, content) {
+  const temp = `${path}.harbor-tmp-${process.pid}`
+  writeFileSync(temp, content, 'utf8')
+  try {
+    renameSync(temp, path)
+  } catch (error) {
+    try {
+      if (existsSync(temp)) unlinkSync(temp)
+    } catch {
+      /* ignore */
+    }
+    throw error
+  }
+}
+
+/**
+ * 注册全部路由。
+ * @param {object} ctx
+ * @param {object} config
+ * @param {object} [deps] 注入点（便于单测不依赖真实 webServer）
+ */
+export function registerRoutes(ctx, config = {}, deps = {}) {
+  const webServer = deps.webServer ?? ctx.webServer
+  if (webServer === undefined || webServer === null || typeof webServer.register !== 'function') {
+    // 没有 webserver（如纯 CLI 场景）：不注册，但 provider 仍然工作
+    return () => {}
+  }
+
+  const logger = ctx?.logger ?? console
+  const disposers = []
+
+  /** 每次请求都重新扫描？否 —— 用短 TTL 缓存，写后立即失效。 */
+  let cached = null
+  let cacheAt = 0
+  const CACHE_MS = 1500
+
+  const snapshot = async () => {
+    const now = Date.now()
+    if (cached !== null && now - cacheAt < CACHE_MS) return cached
+    const registrySummaries = typeof ctx?.skills?.list === 'function' ? await ctx.skills.list() : []
+    cached = buildSnapshot(config, registrySummaries)
+    cacheAt = now
+    return cached
+  }
+  const invalidate = () => {
+    cached = null
+    cacheAt = 0
+  }
+
+  const register = (path, methods, handler) => {
+    const dispose = webServer.register({
+      kind: 'handler',
+      path: `${ROUTE_PREFIX}${path}`,
+      auth: 'required',
+      handler: guarded(ctx, { methods }, handler),
+    })
+    disposers.push(dispose)
+  }
+
+  // ---- 读：列表 ----
+  register('/list', ['GET'], async (req, res) => {
+    const snap = await snapshot()
+    sendJson(res, 200, {
+      takenAt: snap.takenAt,
+      skills: snap.observations.map(observation => ({
+        name: observation.name,
+        description: observation.description,
+        source: observation.source,
+        rank: observation.rank,
+        fileState: observation.fileState,
+        modelInvocable: observation.modelInvocable,
+        announcementChars: observation.announcementChars,
+        shadowedBy: observation.shadowedBy ?? null,
+        // 只有 editable 才暴露 path，且可写
+        path: observation.fileState === FILE_STATE.EDITABLE ? observation.path : null,
+        writable: isWritable(observation),
+      })),
+      duplicates: snap.duplicates.map(group => ({
+        name: group.name,
+        count: group.count,
+        winner: group.winner === null ? null : { source: group.winner.source, rank: group.winner.rank },
+      })),
+      totals: {
+        all: snap.observations.length,
+        editable: snap.observations.filter(o => o.fileState === FILE_STATE.EDITABLE).length,
+        providerFile: snap.observations.filter(o => o.fileState === FILE_STATE.PROVIDER_FILE).length,
+        virtual: snap.observations.filter(o => o.fileState === FILE_STATE.VIRTUAL).length,
+        shadowed: snap.observations.filter(o => o.shadowedBy !== undefined).length,
+      },
+    })
+  })
+
+  // ---- 读：单技能正文 ----
+  register('/read', ['GET'], async (req, res) => {
+    const snap = await snapshot()
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    const target = url.searchParams.get('path')
+
+    const allowed = isAllowedPath(target, snap.allowlist)
+    if (!allowed.ok) {
+      sendJson(res, 403, { error: allowed.reason })
+      return
+    }
+    const body = readSkillBody(target, snap.allowlist)
+    if (!body.ok) {
+      sendJson(res, 404, { error: body.reason })
+      return
+    }
+    sendJson(res, 200, { path: target, content: body.content, meta: extractSkillMeta(body.content) })
+  })
+
+  // ---- 写：启停模型调用 ----
+  register('/set-enabled', ['POST'], async (req, res, body) => {
+    const snap = await snapshot()
+    const target = body?.path
+    const enabled = body?.enabled
+
+    if (typeof enabled !== 'boolean') {
+      sendJson(res, 400, { error: 'enabled-must-be-boolean' })
+      return
+    }
+    const allowed = isAllowedPath(target, snap.allowlist)
+    if (!allowed.ok) {
+      sendJson(res, 403, { error: allowed.reason })
+      return
+    }
+    if (!isSkillMarkdown(target)) {
+      sendJson(res, 400, { error: 'not-a-skill-markdown' })
+      return
+    }
+
+    try {
+      const current = readSkillBody(target, snap.allowlist)
+      if (!current.ok) {
+        sendJson(res, 404, { error: current.reason })
+        return
+      }
+      atomicWrite(target, setModelInvocation(current.content, enabled))
+      invalidate()
+      sendJson(res, 200, { ok: true, path: target, enabled })
+    } catch (error) {
+      logger.warn?.('[dsh-skill-harbor] set-enabled failed', error)
+      sendJson(res, 500, { error: 'write-failed', message: String(error?.message ?? error) })
+    }
+  })
+
+  // ---- 写：整体更新正文 ----
+  register('/update', ['POST'], async (req, res, body) => {
+    const snap = await snapshot()
+    const target = body?.path
+    const content = body?.content
+
+    if (typeof content !== 'string') {
+      sendJson(res, 400, { error: 'content-must-be-string' })
+      return
+    }
+    const allowed = isAllowedPath(target, snap.allowlist)
+    if (!allowed.ok) {
+      sendJson(res, 403, { error: allowed.reason })
+      return
+    }
+    if (!isSkillMarkdown(target)) {
+      sendJson(res, 400, { error: 'not-a-skill-markdown' })
+      return
+    }
+
+    try {
+      atomicWrite(target, content)
+      invalidate()
+      sendJson(res, 200, { ok: true, path: target })
+    } catch (error) {
+      logger.warn?.('[dsh-skill-harbor] update failed', error)
+      sendJson(res, 500, { error: 'write-failed', message: String(error?.message ?? error) })
+    }
+  })
+
+  // ---- 写：删除 ----
+  register('/delete', ['POST'], async (req, res, body) => {
+    const snap = await snapshot()
+    const target = body?.path
+
+    const allowed = isAllowedPath(target, snap.allowlist)
+    if (!allowed.ok) {
+      sendJson(res, 403, { error: allowed.reason })
+      return
+    }
+    if (!isSkillMarkdown(target)) {
+      sendJson(res, 400, { error: 'not-a-skill-markdown' })
+      return
+    }
+
+    try {
+      unlinkSync(target)
+      invalidate()
+      sendJson(res, 200, { ok: true, path: target })
+    } catch (error) {
+      logger.warn?.('[dsh-skill-harbor] delete failed', error)
+      sendJson(res, 500, { error: 'delete-failed', message: String(error?.message ?? error) })
+    }
+  })
+
+  return () => {
+    for (const dispose of disposers) {
+      try {
+        dispose()
+      } catch {
+        /* ignore */
+      }
+    }
+    disposers.length = 0
+  }
+}
+
+export { ROUTE_PREFIX, safePath }
