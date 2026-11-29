@@ -103,7 +103,7 @@ jobs:
       # ⑥ 发布（rc → --tag rc，正式版 → --tag latest；--tag 由 ④.5 判定）
       - name: npm publish
         if: steps.guard.outputs.exists == 'false' && (github.event_name == 'push' || inputs.dry_run == false)
-        run: npm publish --provenance --access public --tag "$DIST_TAG" --registry https://registry.npmjs.org
+        run: npm publish --access public --tag "$DIST_TAG" --registry https://registry.npmjs.org   # 私有仓：npm provenance 要求源仓公开，故去掉 --provenance
 
       # ⑦ dist-tag 同步：三档判定（查询失败→重试；无线标签→收工；有标签→逐个 add）。rc 线跳过，不动 dsh-* 线标签
       - name: 同步 dsh-* 线标签
