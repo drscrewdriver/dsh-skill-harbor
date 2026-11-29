@@ -13,6 +13,8 @@ import { buildSnapshot, readSkillBody } from './store.js'
 import { isAllowedPath, safePath, isSkillMarkdown } from './safe-path.js'
 import { FILE_STATE, isWritable } from '../collect/observe.js'
 import { extractSkillMeta } from '../collect/frontmatter.js'
+import { auditSkillText } from '../audit/rules.js'
+import { budgetReport } from '../budget/announcement.js'
 
 /** 关闭/开启模型的 frontmatter 键。 */
 const DISABLE_KEY = 'disable-model-invocation'
@@ -238,6 +240,66 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
       logger.warn?.('[dsh-skill-harbor] delete failed', error)
       sendJson(res, 500, { error: 'delete-failed', message: String(error?.message ?? error) })
     }
+  })
+
+  // ---- 读：审计全量 ----
+  register('/audit', ['GET'], async (req, res) => {
+    const snap = await snapshot()
+    const results = []
+    for (const observation of snap.observations) {
+      if (observation.fileState !== FILE_STATE.EDITABLE) {
+        // provider-file / virtual 没有可信路径 → 明确是 skipped，不是 ok
+        results.push({
+          name: observation.name,
+          source: observation.source,
+          fileState: observation.fileState,
+          verdict: 'skipped',
+          reason: observation.fileState === FILE_STATE.PROVIDER_FILE
+            ? 'file-exists-but-not-scanned'
+            : 'no-instruction-file',
+          findings: [],
+        })
+        continue
+      }
+      const body = readSkillBody(observation.path, snap.allowlist)
+      if (!body.ok) {
+        results.push({
+          name: observation.name,
+          source: observation.source,
+          fileState: observation.fileState,
+          verdict: 'skipped',
+          reason: body.reason,
+          findings: [],
+        })
+        continue
+      }
+      const audit = auditSkillText(body.content, { name: observation.name })
+      results.push({
+        name: observation.name,
+        source: observation.source,
+        fileState: observation.fileState,
+        verdict: audit.verdict,
+        findings: audit.findings,
+        stats: audit.stats,
+      })
+    }
+
+    sendJson(res, 200, {
+      takenAt: snap.takenAt,
+      totals: {
+        ok: results.filter(r => r.verdict === 'ok').length,
+        warn: results.filter(r => r.verdict === 'warn').length,
+        fail: results.filter(r => r.verdict === 'fail').length,
+        skipped: results.filter(r => r.verdict === 'skipped').length,
+      },
+      results,
+    })
+  })
+
+  // ---- 读：字符预算 ----
+  register('/budget', ['GET'], async (req, res) => {
+    const snap = await snapshot()
+    sendJson(res, 200, { takenAt: snap.takenAt, ...budgetReport(snap.observations) })
   })
 
   return () => {
