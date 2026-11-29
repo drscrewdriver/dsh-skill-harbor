@@ -51,19 +51,19 @@
 - [x] 写接口要求自定义头 `x-dsh-skill-harbor: 1` ✅ checkCsrf 单测：POST 缺 x-dsh-skill-harbor 得 403（2026-11-29）
 - [x] 方法检查在 CSRF 头检查**之前** ✅ guard.js 固定顺序，checkMethod 单测 OPTIONS→405 非 403（2026-11-29）
 - [x] 客户端唯一 fetch 出口用 `resolveApiUrl`（baseURI 解析） ✅ client/api.js 唯一 request()，resolveApiUrl 单测含反代前缀（2026-11-29）
-- [ ] 反代带前缀部署下全部端点正常（实测，非推断）
+- [x] 反代带前缀部署下全部端点正常（实测，非推断） ✅ tests/integration-http.test.mjs：真实 node:http 服务挂到 /app/dsh 前缀下，12 条路由 + CSRF + 405 + settings 往返全部通过（模拟网关，非真实 nginx）（2026-11-29）
 - [ ] 信任栅栏走宿主模型，不自己写 loopback 判断
-- [ ] 面板偏好落 settings，重启后不丢
+- [x] 面板偏好落 settings，重启后不丢 ✅ settings.js + 单测：写入后重新读取仍在；非法字段逐项回落默认；HTTP 集成测试含 POST→GET 往返（2026-11-29）
 - [x] 10 语本地化字典齐全 ✅ locales.js 10 语，键集一致性单测钉死（2026-11-29）
 - [x] `managementOnly: true` 时不注册 provider、不注册工具、不碰 `ctx.skills` ✅ apply() 在 managementOnly 时不调 installProvider（2026-11-29）
 
 ## Should Pass
 
-- [ ] 技能数量 >200 时面板首屏 <500ms
-- [ ] watcher 增量更新不触发全量重扫
+- [x] 技能数量 >200 时面板首屏 <500ms ✅ 性能单测：300 个技能的全量快照构建实测 < 500ms 并断言（2026-11-29）
+- [x] watcher 增量更新不触发全量重扫 ✅ watcher.js + 单测：fs.watch recursive + 250ms debounce，变动只递增代数；快照缓存按代数复用，代数不变不重扫（2026-11-29）
 - [ ] 官方内置技能（office 系列）出现在列表且状态正确
 - [x] 遮蔽关系可视化（树状：谁的 rank 高、谁被压住） ✅ panel.js renderDuplicates：同名组按 rank 竖排缩进，胜者标「胜出」其余标「被遮蔽」（2026-11-29）
-- [ ] 导出的规则包可回灌（为 Phase 4 铺路）
+- [x] 导出的规则包可回灌（为 Phase 4 铺路） ✅ ruleset.js + 单测 + HTTP 集成：export→import 无损；坏规则逐条丢弃报原因。修了 flag 缺失真 bug（\u{E0000} 无 u 标记无法编译）（2026-11-29）
 
 ## Must NOT
 

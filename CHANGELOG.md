@@ -49,6 +49,23 @@
 - **浮动 ref 拒绝入库**：`add-source` 必须带 `commitSha`，`HEAD`/`main` 一律 400。
 - 测试 110 项全绿。
 
+## 0.5.0 — 2026-11-29 · 硬化
+
+- `collect/watcher.js`：`fs.watch` recursive + 250ms debounce。目录变动只递增「代数」，
+  不维护文件级 diff（Windows 深层目录事件不可靠）。watcher 失败降级为 TTL，并如实报告降级原因。
+- 快照缓存改为 **代数 + TTL 双判据**：有 watcher 时代数不变就复用；watcher 降级才回落 TTL。
+- `settings.js`：面板偏好落 `~/.dsh/skill-harbor/settings.json`，原子写。
+  读取做字段级白名单校验 —— 非法字段逐项回落默认，不整份丢弃（偏好坏了不该影响使用）。
+- `audit/ruleset.js`：规则包 `export` / `import`。**修了一个真 bug**：
+  `\u{E0000}` 这类码点转义在没有 `u` 标记时连 `new RegExp` 都构造不出来，
+  导出的包会回灌失败 → 规则模型补上 `flags` 字段并随包导出。
+- 新增路由：`/settings`（GET 读 / POST 部分更新，同一路径合并分派）、
+  `/rules/export`、`/rules/import`。
+- **修了同路径重复注册**：宿主按绝对路径去重，原先 GET 与 POST 各注册一条会撞车，合并为一条。
+- 新增 `tests/integration-http.test.mjs`：真实 `node:http` 服务挂到 `/app/dsh` 前缀下，
+  12 条路由 + CSRF + 405 + settings 往返全部端到端验证。
+- 测试 136 项全绿。
+
 ## 发版与 tag 说明
 
 计划要求「每 phase 一个中版本，每 task 一次 rc」，共 21 个 rc。实现过程中把多个 task

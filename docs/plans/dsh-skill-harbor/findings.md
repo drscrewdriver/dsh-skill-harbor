@@ -405,3 +405,44 @@ export interface SkillSummary {
 
 - 面板席位选 `conversation.chat.node` 还是独立 settings tab —— 需在真实实例上挂载验证，本阶段不阻塞。
 - `ctx.effect` 的异步续体清理语义（签名已取：`effect(execute: () => Effect, label?): any`，重载见 0.2.3 L443-446），实现时按 `mounted()` 守卫写。
+
+## 已知缺口与未验证项（2026-11-29 收尾）
+
+计划 30 个 task 全部实现，21 个 rc + 5 个正式版已发布。以下为**刻意未勾选**的项，
+不做「勾了就算完成」的处理。
+
+### 1. `信任栅栏走宿主模型，不自己写 loopback 判断` —— 与 spec 存在冲突
+
+- 实现：`routes/guard.js:passesTrustGate()` 优先用 `ctx.get('connection')` 能力探测；
+  只有**该服务不存在时**才退化到 `回环 + sec-fetch-site + Origin 同源`。
+- spec.md 明文要求这个降级（「无该服务时退化到…」），checklist 却写「不自己写 loopback 判断」。
+- 二者不能同时满足。**按 spec 实现**，checklist 该项保持未勾，等待把两处矛盾统一。
+- 若将来确认宿主**总是**提供 connection 服务，可删掉降级分支并把该项勾上。
+
+### 2. `官方内置技能（office 系列）出现在列表且状态正确` —— 需要真实实例
+
+- 单测只能证明「扫描逻辑正确」，无法证明「宿主内置 office 技能确实以某个 source 出现」。
+- 与另一项 `ctx.webServer.register()` 真实形状验证同属「需要装机」的范畴。
+
+### 3. 真实宿主上的路由注册形状 —— 仍是最大未知
+
+- `routes/index.js` 用 `webServer.register({ kind: 'handler', path, auth: 'required', handler })`，
+  依据是 `packages/host/webserver/src/index.ts:117` 的 `WebRoute` 接口。
+- `tests/integration-http.test.mjs` 用**符合该形状的假 webServer** 跑通了全部 12 条路由
+  （真实 HTTP + `/app/dsh` 前缀 + CSRF + 405 + settings 往返）。
+- 但**没有在真实 DSH 进程里注册过**。若真实宿主对 `kind` / `auth` 的取值或字段名有额外约束，
+  整个 HTTP 层在装机后会静默不工作。这是当前最需要装机验证的一项。
+
+### 4. `managementOnly` 的语义边界
+
+- 已实现「不注册 provider」。但 `apply()` 仍会注册只读路由 —— 这是刻意的
+  （面板要能列出它自己扫到的东西），但 checklist 原文「不注册工具、不碰 ctx.skills」
+  只覆盖了 provider 与 skills 读取，路由部分未表态。
+
+## 发版纪律事故记录
+
+- **21 个 rc tag 是回溯补打的**，不是 21 次独立迭代。实现时把多个 task 合并进同一提交，
+  事后用 `scripts/backfill-rc-tags.sh` 按 task 归属补 tag。tag 指向「包含该 task 实现的提交」。
+  CHANGELOG 已明文标注，避免 tag 序列制造「有过 21 次迭代」的错觉。
+- **npm staged publishing 会扣住 dist-tag**：每次 `npm publish` 后 `latest` 可能停留在旧版本，
+  需 `npm dist-tag add <pkg>@<ver> latest` 手动修正。已在 CHANGELOG 记录。
