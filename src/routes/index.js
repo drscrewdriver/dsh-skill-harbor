@@ -16,6 +16,12 @@ import { extractSkillMeta } from '../collect/frontmatter.js'
 import { auditSkillText } from '../audit/rules.js'
 import { budgetReport } from '../budget/announcement.js'
 import { parseSkillsFromArchive, decidePlacement, installSkill } from '../market/install.js'
+import { makeSource, isCommitSha, checkUpdate, applySync } from '../market/source.js'
+import { readSources, saveSource } from '../market/store.js'
+
+function listSources(config) {
+  return readSources(config).sources
+}
 
 /** 关闭/开启模型的 frontmatter 键。 */
 const DISABLE_KEY = 'disable-model-invocation'
@@ -368,6 +374,61 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
       totalBytes: parsed.totalBytes,
       results,
     })
+  })
+
+  // ---- 市场：列出已登记仓库源 ----
+  register('/market/sources', ['GET'], async (req, res) => {
+    sendJson(res, 200, { sources: listSources(config) })
+  })
+
+  // ---- 市场：登记一个仓库源（钉 commit） ----
+  register('/market/add-source', ['POST'], async (req, res, body) => {
+    const { owner, repo, ref, commitSha } = body ?? {}
+    if (typeof owner !== 'string' || typeof repo !== 'string') {
+      sendJson(res, 400, { error: 'owner-and-repo-required' })
+      return
+    }
+    if (!isCommitSha(commitSha)) {
+      // 浮动 ref 拒绝入库：必须先解析成 sha
+      sendJson(res, 400, { error: 'commit-sha-required', message: '仓库源必须钉死 commitSha，不接受浮动 ref' })
+      return
+    }
+    const source = makeSource({ owner, repo, ref: ref ?? 'HEAD', commitSha })
+    const saved = saveSource(config, source)
+    sendJson(res, 200, { ok: true, source: saved })
+  })
+
+  // ---- 市场：检查更新（只读，不落盘） ----
+  register('/market/check', ['POST'], async (req, res, body) => {
+    const { id, remoteSha } = body ?? {}
+    const source = listSources(config).find(item => item.id === id)
+    if (source === undefined) {
+      sendJson(res, 404, { error: 'source-not-found' })
+      return
+    }
+    const result = checkUpdate(source.commitSha, remoteSha)
+    if (!result.ok) {
+      sendJson(res, 400, { error: result.reason })
+      return
+    }
+    sendJson(res, 200, { ok: true, source: source.id, ...result })
+  })
+
+  // ---- 市场：同步到钉住的远端 sha ----
+  register('/market/sync', ['POST'], async (req, res, body) => {
+    const { id, remoteSha } = body ?? {}
+    const source = listSources(config).find(item => item.id === id)
+    if (source === undefined) {
+      sendJson(res, 404, { error: 'source-not-found' })
+      return
+    }
+    const result = applySync(source, remoteSha)
+    if (!result.ok) {
+      sendJson(res, 400, { error: result.reason })
+      return
+    }
+    saveSource(config, result.source)
+    sendJson(res, 200, { ok: true, changed: result.changed, source: result.source })
   })
 
   return () => {
