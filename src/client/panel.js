@@ -37,6 +37,14 @@ function injectStyles() {
     .dshh-verdict[data-v="warn"] { background: #ed6c0233; color: #ff9800; }
     .dshh-verdict[data-v="fail"] { background: #c6282833; color: #f44336; }
     .dshh-verdict[data-v="skipped"] { background: #9e9e9e33; color: #9e9e9e; }
+    .dshh-dup-panel { border: 1px solid var(--dsw-alias-border, #3334); border-radius: 6px; padding: 10px; margin-bottom: 12px; }
+    .dshh-dup-heading { font-weight: 600; margin-bottom: 8px; }
+    .dshh-dup-group { margin-bottom: 10px; }
+    .dshh-dup-group:last-child { margin-bottom: 0; }
+    .dshh-dup-title { font-size: 12px; opacity: 0.75; margin-bottom: 4px; }
+    .dshh-dup-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 12px; }
+    .dshh-dup-meta { opacity: 0.6; }
+    .dshh-dup-winner { color: #4caf50; font-weight: 600; }
   `
   document.head.appendChild(style)
 }
@@ -99,6 +107,52 @@ export function createPanel(options = {}) {
       return el('div', { className: 'dshh-empty', text: t.noSkills })
     }
 
+    return el('div', {}, [
+      // 同名冲突先给树状视图：谁的 rank 高、谁被压住
+      state.duplicates.length > 0 ? renderDuplicates() : el('span', {}),
+      renderTable(),
+    ])
+  }
+
+  /**
+   * 遮蔽关系树：一组同名技能按 rank 升序竖排，
+   * 胜者标「胜出」，其余标注被谁压住。
+   */
+  function renderDuplicates() {
+    const groups = state.duplicates.map(group => {
+      // 从 skills 里捞出该组的全部条目（list 已按 rank 排序）
+      const entries = state.skills
+        .filter(skill => skill.name.toLowerCase() === group.name.toLowerCase())
+        .sort((a, b) => a.rank - b.rank)
+
+      const rows = entries.map((skill, index) => {
+        const isWinner = index === 0
+        return el('div', {
+          className: isWinner ? 'dshh-dup-row' : 'dshh-dup-row dshh-shadowed',
+          style: `padding-left:${index * 16}px`,
+        }, [
+          el('span', { text: isWinner ? '▼ ' : '  └ ' }),
+          el('span', { text: `${skill.name} ` }),
+          el('span', { className: 'dshh-dup-meta', text: `${sourceLabel(t, skill.source)} (rank ${skill.rank})` }),
+          isWinner
+            ? el('span', { className: 'dshh-dup-winner', text: ` — ${t.winner}` })
+            : el('span', { className: 'dshh-shadow-tag', text: ` — ${t.shadowedBy}` }),
+        ])
+      })
+
+      return el('div', { className: 'dshh-dup-group' }, [
+        el('div', { className: 'dshh-dup-title', text: `${t.duplicateGroup}: ${group.name}` }),
+        ...rows,
+      ])
+    })
+
+    return el('div', { className: 'dshh-dup-panel' }, [
+      el('div', { className: 'dshh-dup-heading', text: t.duplicateGroup }),
+      ...groups,
+    ])
+  }
+
+  function renderTable() {
     const rows = state.skills.map(skill => {
       const shadowed = skill.shadowedBy !== null
       const cells = [
