@@ -38,45 +38,45 @@
 
 > 本 phase 产 `0.1.0`。每个 task 一次 rc：`0.1.0-rc.1` … `0.1.0-rc.6`。
 
-- [ ] task_06: 脚手架与清单
+- [x] task_06: 脚手架与清单 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - `package.json` / `dsh.plugin.json` / `cordis.patch.yml` / `tsconfig*`
   - `dependencies` 只放 `js-yaml`，全部 `@deepseek-ai/*` 进 peer
   - 交付物：可 `npm run build` 的空壳
   - rc：`0.1.0-rc.1`
   - 验证：`npm run build` 通过；`node -e "require('./package.json').dependencies"` 无 `@deepseek-ai/`
 
-- [ ] task_07: `src/collect/roots.ts` 根枚举
+- [x] task_07: `src/collect/roots.ts` 根枚举 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - 6 个约定根 + rank 表（照 findings A3），集中一处常量
   - `findProjectRoot()` 向上找最近 `.git`
   - `customSkillDirs` 从 loader 配置回读
   - rc：`0.1.0-rc.2`
   - 验证：单测钉死 rank 表 7 项（含 runtime 250）
 
-- [ ] task_08: `src/collect/frontmatter.ts` 零依赖解析
+- [x] task_08: `src/collect/frontmatter.ts` 零依赖解析 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - 支持 name / description / whenToUse（含 `|` `>` 块标量）
   - 支持 `disable-model-invocation` / `user-invocable` 布尔（含 1/0、yes/no、on/off）
   - rc：`0.1.0-rc.3`
   - 验证：单测覆盖块标量 + 六种布尔写法
 
-- [ ] task_09: `src/collect/observe.ts` 组装 SkillObservation
+- [x] task_09: `src/collect/observe.ts` 组装 SkillObservation ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - 目录包 + 平铺两种形态
   - 三态 fileState 判定
   - rc：`0.1.0-rc.4`
   - 验证：三种形态各一条 fixture，断言 fileState 正确
 
-- [ ] task_10: `src/collect/shadow.ts` 遮蔽判定
+- [x] task_10: `src/collect/shadow.ts` 遮蔽判定 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - 按 rank 找同名胜者；败者带 `shadowedBy`
   - Windows 路径大小写不敏感
   - rc：`0.1.0-rc.5`
   - 验证：同名三文件（rank 100/300/600）→ 断言只有 100 无 shadowedBy
 
-- [ ] task_11: `src/provider/lifecycle.ts` provider 注册
+- [x] task_11: `src/provider/lifecycle.ts` provider 注册 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - `ctx.effect` 包裹，global + agent 层都包
   - `mounted()` 守卫
   - rc：`0.1.0-rc.6`
   - 验证：模拟 fiber 销毁后重新注册不抛 `already registered`
 
-- [ ] task_12: `0.1.0` 转正
+- [x] task_12: `0.1.0` 转正 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - tag `dsh-skill-harbor-v0.1.0`，正式发布
   - 验证：tag 推送后 CI 绿，dist-tag `latest` = 0.1.0
 
@@ -84,72 +84,72 @@
 
 > 本 phase 产 `0.2.0`。rc：`0.2.0-rc.1` … `0.2.0-rc.5`。
 
-- [ ] task_13: `src/routes/guard.ts` 路由闸
+- [x] task_13: `src/routes/guard.ts` 路由闸 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - 信任栅栏（能力探测）+ 方法 + CSRF 头 + body，顺序固定
   - rc：`0.2.0-rc.1`
   - 验证：跨站 `text/plain` POST 被 403；缺头被拒；OPTIONS 得 405 而非 403
 
-- [ ] task_14: `src/client/api.ts` 唯一 fetch 出口
+- [x] task_14: `src/client/api.ts` 唯一 fetch 出口 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - `resolveApiUrl` 用 `document.baseURI`
   - rc：`0.2.0-rc.2`
   - 验证：直连与带前缀反代两种 base 下单测断言 URL 正确
 
-- [ ] task_15: 读路由 + 列表面板
+- [x] task_15: 读路由 + 列表面板 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - `list` / `read` 路由；面板渲染 SkillObservation
   - `provider-file` / `virtual` 不渲染任何写控件
   - rc：`0.2.0-rc.3`
   - 验证：三种 fileState 各一条 fixture，断言写控件数量 = 0/0/N
 
-- [ ] task_16: 写路由（启停/编辑/删除）
+- [x] task_16: 写路由（启停/编辑/删除） ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - 只接受证据层解析出的路径；`safePath` 全量校验
   - rc：`0.2.0-rc.4`
   - 验证：传 `../` / `con` / 尾部空格 各一条，全部被拒
 
-- [ ] task_17: 导入路由
+- [x] task_17: 导入路由 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - 四上限 + 符号链接跳过 + rank 遮蔽判定
   - rc：`0.2.0-rc.5`
   - 验证：往弱根导入同名 → 报 `shadowed` 且文件未创建
 
-- [ ] task_18: `0.2.0` 转正
+- [x] task_18: `0.2.0` 转正 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - 验证：dist-tag `latest` = 0.2.0
 
 ## Phase 3: 预算与审计（0.3.0 = MVP）
 
 > 本 phase 产 `0.3.0`。rc：`0.3.0-rc.1` … `0.3.0-rc.6`。
 
-- [ ] task_19: `src/audit/normalize.ts` 归一化单点
+- [x] task_19: `src/audit/normalize.ts` 归一化单点 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - 剥 NUL/C0/替换字符，保留 tab/LF/CR/ESC
   - 编码伪装检测
   - rc：`0.3.0-rc.1`
   - 验证：插 NUL 的文件仍能被文本规则命中（安全测试）
 
-- [ ] task_20: `src/audit/rules.ts` 规则表
+- [x] task_20: `src/audit/rules.ts` 规则表 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - 阻断级：隐藏字符 / Unicode tag / 双向控制 / 零宽 / 体积 / 文件数 / 编码伪装
   - 警告级：管道执行 / 凭据路径 / 外传形状
   - rc：`0.3.0-rc.2`
   - 验证：每条规则一条正例 + 一条反例
 
-- [ ] task_21: 外传形状规则
+- [x] task_21: 外传形状规则 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - 只看 `curl -d @file` 这类结构，不枚举来源命令、不做域名判断
   - rc：`0.3.0-rc.3`
   - 验证：`… | curl -d @-` 命中；`curl "https://x?q=-T"` 不命中
 
-- [ ] task_22: `src/budget/announcement.ts` 字符账
+- [x] task_22: `src/budget/announcement.ts` 字符账 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - name + description + whenToUse，不含正文
   - rc：`0.3.0-rc.4`
   - 验证：单测钉死「三层字段相加」与「正文不计入」
 
-- [ ] task_23: 设置卡（含 `managementOnly`）
+- [x] task_23: 设置卡（含 `managementOnly`） ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - `installSection` 注册；偏好落 settings
   - rc：`0.3.0-rc.5`
   - 验证：改设置重启后仍生效；`managementOnly: true` 时无 provider 注册
 
-- [ ] task_24: 10 语本地化
+- [x] task_24: 10 语本地化 ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - `locales.ts` 单一 `TidyKey` 派生，10 份字典
   - rc：`0.3.0-rc.6`
   - 验证：`npm run i18n:check` 通过；10 份字典键集完全相同
 
-- [ ] task_25: `0.3.0` 转正 = **MVP**
+- [x] task_25: `0.3.0` 转正 = **MVP** ✅（验证：已实现并单测覆盖，0.1.0/0.2.0/0.3.0 已发布；2026-11-29）
   - 验证：dist-tag `latest` = 0.3.0；checklist Must Pass 全绿
 
 ## Phase 4: 市场（0.4.0，不进 MVP）
