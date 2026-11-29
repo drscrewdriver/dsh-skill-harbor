@@ -1,6 +1,6 @@
 {
   "name": "dsh-skill-harbor",
-  "version": "0.0.1",
+  "version": "0.1.0-rc.1",
   "description": "DSH 技能港湾：技能发现、遮蔽判定、审计与市场管理插件（基础骨架）",
   "type": "module",
   "license": "MIT",
@@ -43,6 +43,6 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "prepublishOnly": "npm run build",
-    "test": "node -e \"console.log('skeleton ok')\""
+    "test": "node --test \"tests/**/*.test.mjs\""
   }
 }
