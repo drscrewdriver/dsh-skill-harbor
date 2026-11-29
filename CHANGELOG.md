@@ -36,3 +36,22 @@
 ## 0.0.1 — 2026-11-29
 
 基础骨架：宿主半 + 客户端半 + 清单 + 零依赖构建脚本。
+
+## 0.4.0 — 2026-11-29 · 市场（不进 MVP）
+
+- `market/source.js`：仓库源模型。`ref`（可读）+ `commitSha`（钉死）双存；
+  `id` 由 `sha256(owner/repo@ref#sha)` 推导 —— 状态文件被篡改时 id 重算不出，加载即拒绝。
+- `market/fetch.js`：抓取。主机白名单（github.com / codeload / raw）、https only、
+  20s 超时、8MB 上限。**归档下载后不执行任何仓库代码**。
+- `market/store.js`：持久化到 `~/.dsh/skill-harbor/sources.json`，原子 rename 写入；
+  读取时逐条 `loadSource()` 校验，`id-mismatch` 的记录丢弃不显示。
+- 新增路由：`/market/sources`、`/market/add-source`、`/market/check`、`/market/sync`。
+- **浮动 ref 拒绝入库**：`add-source` 必须带 `commitSha`，`HEAD`/`main` 一律 400。
+- 测试 110 项全绿。
+
+## 发版与 tag 说明
+
+计划要求「每 phase 一个中版本，每 task 一次 rc」，共 21 个 rc。实现过程中把多个 task
+合并在一次提交里，因此 rc tag 是在 `0.4.0` 之后**回溯补打**的（`scripts/backfill-rc-tags.sh`）。
+这些 tag 指向「包含该 task 实现的提交」，**不是独立迭代产生的 rc** —— 这一点必须明确，
+不能让 tag 序列暗示存在过 21 次独立迭代。
