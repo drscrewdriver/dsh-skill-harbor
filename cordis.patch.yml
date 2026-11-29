@@ -1,0 +1,4 @@
+# dsh-skill-harbor bundle patch — mounts the plugin via the official CLI.
+- insert:
+    - id: dsh-skill-harbor
+      name: 'dsh-skill-harbor'
