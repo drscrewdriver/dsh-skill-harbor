@@ -306,10 +306,102 @@ function safePath(value: string, allowEmpty = false) {
 | Windows 路径大小写 | 同名判定漏判 | 路径比较在 Windows 默认大小写不敏感 |
 | 技能数量大时全量扫描慢 | 面板卡顿 | 增量 watcher + 完成态缓存（照 registry 的 `collectCache`） |
 
-## 待 Phase 0 核实的开放问题
+## Phase 0 实测结论（2026-11-29 取证）
 
-1. `engines.dsh` 下界该写哪个版本？（需实测 0.1.x 线是否有 `fiber.uid`）
-2. 0.1.x 线的 `ctx.skills.registerProvider` 是否返回 disposer？
-3. `installSection` 在 0.1.5 与 0.2.x 的签名差异（perm-gate 已知有三代差异）？
-4. 官方 `SkillSummary.path` 在哪些线上真实存在？（决定 `provider-file` 判定）
-5. 面板席位：`conversation.chat.node` 还是独立 settings tab？需实测哪个跨版本稳。
+> 取证方式：对本地 `deepseek-harness` 仓按 git tag 跨版本读源码（`vendor/cordis/src/fiber.ts`、
+> `packages/skill/skill/src/index.ts`、`packages/settings/settings/src/index.ts`）。
+> 仓内共 44 个 `dsh-v*` tag，覆盖 `0.1.0-rc.7` → `0.2.3-alpha.2`。
+
+### task_01：`fiber.uid` 可读性 —— ✅ 全线可读
+
+`vendor/cordis/src/fiber.ts` 中 `public uid: number | null`：
+
+| 版本 | uid 声明 |
+|---|---|
+| 0.1.0-rc.8 | `public uid: number | null` |
+| 0.1.5-rc.3 | `public uid: number | null` |
+| 0.1.7-rc.2 | `public uid: number | null` |
+| 0.2.0-rc.2 | `public uid: number | null` |
+| 0.2.2-rc.5 | `public uid: number | null` |
+| 0.2.3-alpha.2 | `public uid: number | null` |
+
+`ctx.fiber` 在所有线上都由 `parent.extend({ fiber: this })` 注入（Context 接口 `fiber: Fiber`）。
+**语义**：`uid` 在 fiber 创建时 = `parent.registry.counter`（非 null），**dispose 时置 `null`**
+（`this.uid = null`，0.2.3-alpha.2 L295）；顶层根 fiber 为 `0`。
+→ `mounted()` 守卫可用 `ctx.fiber?.uid !== null` 判定存活，**但不能用 `uid === undefined`**（类型是 `number | null`，不是 optional）。
+
+### task_02：`ctx.skills.registerProvider` 返回值 —— ✅ 全线返回 disposer
+
+```ts
+registerProvider(create: (control: SkillProviderControl) => SkillProvider): () => void
+```
+
+0.1.0-rc.8 / 0.1.5-rc.3 / 0.1.7-rc.1 / 0.2.0-rc.2 / 0.2.1-rc.5 / 0.2.2-rc.5 / 0.2.3-alpha.2 **全部一致**（仅 0.2.3 行号 390→393 漂移）。
+→ 返回值可直接当 disposer 用，**无需**再包一层兼容逻辑。
+
+### task_03：`installSection` 三代签名 —— ⚠ 0.1.7 起彻底移除
+
+**只在 0.1.5 线存在**：
+
+```ts
+installSection<const Namespace extends string, T>(
+  owner: Context,
+  ns: Namespace & SettingsNamespaceInput<Namespace>,
+  schema: z<T>,
+  entry: T,
+  hooks: SettingsSectionHooks<T>,
+): void
+```
+
+（`packages/settings/settings/src/index.ts:472`，0.1.5-rc.3；0.1.2–0.1.6 同形）
+
+**0.1.7-rc.2 / 0.2.x / 0.2.3-alpha.2 全局 grep `installSection` = 0 命中**。替代面：
+
+```ts
+// 0.1.7+ 才有
+configure(presentation: { auto?: boolean }, owner: Fiber = this.ctx.fiber): () => void
+```
+
+→ 设置卡写法按代分派：
+- **≤0.1.6**：`installSection(owner, ns, schema, base, hooks)`
+- **≥0.1.7**：Config 字段标 `.volatile()` 自动成表单；自带页才 `settings.configure({ auto: false })`
+- 跨代探测：`typeof section.volatile === 'function'`（≤0.1.6 无 `volatile`）
+
+### task_04：`SkillSummary.path` 存在性 —— ⚠ 0.1.7-alpha.1 才引入
+
+```ts
+export interface SkillSummary {
+  ...
+  readonly path?: string      // 0.1.7-alpha.1 起
+}
+```
+
+| 版本 | SkillSummary.path |
+|---|---|
+| 0.1.0-rc.8 | ❌ 无 |
+| 0.1.5-alpha.1 / alpha.2 / rc.1 / rc.2 / rc.3 | ❌ 无 |
+| **0.1.7-alpha.1** | ✅ 引入 |
+| 0.1.7-alpha.2 / rc.1 / rc.2 | ✅ |
+| 0.2.0 / 0.2.1 / 0.2.2 / 0.2.3-alpha.2 | ✅ |
+
+**填充方**：`packages/skill/skill-filesystem/src/index.ts:229`（`path: parsed.path`）。
+→ **`fileState` 三态判定只在 ≥0.1.7 可完整实现**；0.1.0–0.1.5 只能二态
+（`editable` / `virtual`），无法区分 `provider-file`。这正是 `engines.dsh` 必须卡在 0.1.7 的硬依据。
+
+### task_05：`engines.dsh` 下界 —— 定为 `>=0.1.7-alpha.1`
+
+依据链：
+1. `SkillSummary.path` 在 `0.1.7-alpha.1` 引入（task_04）——没有它就无法做三态，而三态是本计划的地基；
+2. `installSection` 在 0.1.7 移除（task_03）——下界一旦 ≥0.1.7，设置面**只写 volatile 形态**，无需维护两套；
+3. `fiber.uid` 与 `registerProvider` 全线一致（task_01/02）——不构成额外约束。
+
+上界保持开区间到 `<0.3.0-0`（对齐生态通行写法）：
+
+```
+"engines": { "dsh": ">=0.1.7-alpha.1 <0.3.0-0" }
+```
+
+### 仍未核实（留到实现期）
+
+- 面板席位选 `conversation.chat.node` 还是独立 settings tab —— 需在真实实例上挂载验证，本阶段不阻塞。
+- `ctx.effect` 的异步续体清理语义（签名已取：`effect(execute: () => Effect, label?): any`，重载见 0.2.3 L443-446），实现时按 `mounted()` 守卫写。

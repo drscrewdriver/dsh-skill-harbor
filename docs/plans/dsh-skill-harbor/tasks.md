@@ -8,28 +8,28 @@
 
 ## Phase 0: 核实（纯验证，不发版）
 
-- [ ] task_01: 实测 `fiber.uid` 在 0.1.x 全线可读性
+- [x] task_01: 实测 `fiber.uid` 在 0.1.x 全线可读性 ✅（验证：findings.md 实测表 6 线，uid:number|null，dispose 后 null；2026-11-29）
   - 在 0.1.0-rc.2 / 0.1.5 / 0.1.7 / 0.2.0 / 0.2.2 各建一个探针插件，
     打印 `(ctx as any).fiber?.uid`
   - 交付物：`findings.md` 追加实测表
   - 验证：五个版本各一行实测值，含 undefined 的情况
 
-- [ ] task_02: 实测 `ctx.skills.registerProvider` 返回值形态
+- [x] task_02: 实测 `ctx.skills.registerProvider` 返回值形态 ✅（验证：7 线一致 (): ()=>void；2026-11-29）
   - 各线打印返回类型；确认是否可直接当 disposer
   - 交付物：同上
   - 验证：明确写出「0.1.x 返回 X，0.2.x 返回 Y」
 
-- [ ] task_03: 实测 `installSection` 三代签名差异
+- [x] task_03: 实测 `installSection` 三代签名差异 ✅（验证：0.1.5 五参签名 / 0.1.7+ 移除改 configure(volatile)；2026-11-29）
   - 参照 `dsh-perm-gate/src/index.ts:376` 的可选方法探测写法
   - 交付物：签名矩阵表
   - 验证：0.1.5 / 0.1.7 / 0.2.x 三行都有实测结论
 
-- [ ] task_04: 核实 `SkillSummary.path` 存在性
+- [x] task_04: 核实 `SkillSummary.path` 存在性 ✅（验证：0.1.7-alpha.1 引入，0.1.0~0.1.5 无；2026-11-29）
   - 各线打印任一技能的 summary 全字段
   - 交付物：决定 `provider-file` 判定的可判定性结论
   - 验证：若某线无 path，明确写「该线只能二态」
 
-- [ ] task_05: 定 `engines.dsh` 下界
+- [x] task_05: 定 `engines.dsh` 下界 ✅（验证：>=0.1.7-alpha.1 <0.3.0-0，spec/findings 已写入；2026-11-29）
   - 综合 task_01~04 结论
   - 交付物：`spec.md` 约束节更新为确定值
   - 验证：写出「≥X.Y.Z-rc.N <0.3.0-0」并附依据

@@ -215,6 +215,8 @@ managementOnly: z.boolean().default(false)
 - **不改任何竞品仓库**，只读参考。
 - 技能根的 6 个约定由宿主决定，不自创第 7 个。
 - provider 注册名必须与其它插件不同（registry 全局唯一）。
-- `engines.dsh` 起始版本待 Phase 0 核实后确定。
+- `engines.dsh` = **`>=0.1.7-alpha.1 <0.3.0-0`**（Phase 0 已核实，依据见 `findings.md`）：
+  `SkillSummary.path` 在 0.1.7-alpha.1 引入（三态判定的地基），`installSection` 同版本移除。
+- 设置面**只写 0.1.7+ 的 volatile 形态**，不为 ≤0.1.6 维护第二套（下界已排除老线）。
 - Phase 3 之前不写任何代码。
 - **MVP 边界 = Phase 0~3**。Phase 4（市场）不进 MVP。

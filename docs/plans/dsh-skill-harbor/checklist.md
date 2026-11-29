@@ -5,11 +5,11 @@
 
 ## Must Pass — Phase 0（核实，不发版）
 
-- [ ] `fiber.uid` 在 0.1.x 全线的可读性已实测（决定 `mounted()` 能否用）
-- [ ] `ctx.skills.registerProvider` 在 0.1.x 是否返回 disposer 已实测
-- [ ] `installSection` 在 0.1.5 / 0.1.7 / 0.2.x 三代的签名差异已记录
-- [ ] 官方 `SkillSummary.path` 在哪些线上真实存在已核（决定 `provider-file` 判定）
-- [ ] `engines.dsh` 下界已定（依据上面四项实测结果）
+- [x] `fiber.uid` 在 0.1.x 全线的可读性已实测（决定 `mounted()` 能否用） ✅ ctx.fiber 全线注入，uid:number|null，dispose 后 null（2026-11-29）
+- [x] `ctx.skills.registerProvider` 在 0.1.x 是否返回 disposer 已实测 ✅ 7 线一致 (): ()=>void，可直接当 disposer（2026-11-29）
+- [x] `installSection` 在 0.1.5 / 0.1.7 / 0.2.x 三代的签名差异已记录 ✅ 0.1.5 五参 / 0.1.7+ 移除改 configure(volatile)（2026-11-29）
+- [x] 官方 `SkillSummary.path` 在哪些线上真实存在已核（决定 `provider-file` 判定） ✅ 0.1.7-alpha.1 引入；0.1.0~0.1.5 无（只能二态）（2026-11-29）
+- [x] `engines.dsh` 下界已定（依据上面四项实测结果） ✅ >=0.1.7-alpha.1 <0.3.0-0（2026-11-29）
 
 ## Must Pass — Phase 1（证据层，0.1.0）
 
