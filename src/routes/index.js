@@ -10,6 +10,8 @@ import { writeFileSync, renameSync, unlinkSync, existsSync } from 'node:fs'
 
 import { ROUTE_PREFIX, guarded, sendJson } from './guard.js'
 import { buildSnapshot, readSkillBody } from './store.js'
+import { watchRoots } from '../collect/watcher.js'
+import { collectRoots } from '../collect/roots.js'
 import { isAllowedPath, safePath, isSkillMarkdown } from './safe-path.js'
 import { FILE_STATE, isWritable } from '../collect/observe.js'
 import { extractSkillMeta } from '../collect/frontmatter.js'
@@ -18,6 +20,8 @@ import { budgetReport } from '../budget/announcement.js'
 import { parseSkillsFromArchive, decidePlacement, installSkill } from '../market/install.js'
 import { makeSource, isCommitSha, checkUpdate, applySync } from '../market/source.js'
 import { readSources, saveSource } from '../market/store.js'
+import { readSettings, writeSettings } from '../settings.js'
+import { exportRulePack, importRulePack } from '../audit/ruleset.js'
 
 function listSources(config) {
   return readSources(config).sources
@@ -79,22 +83,55 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
   const logger = ctx?.logger ?? console
   const disposers = []
 
-  /** 每次请求都重新扫描？否 —— 用短 TTL 缓存，写后立即失效。 */
+  /**
+   * 快照缓存：watcher 代数 + TTL 双判据。
+   *
+   * - 有 watcher 时：代数变了立刻失效（增量感知），代数不变则可长期复用。
+   * - watcher 降级（目录不存在 / 平台不支持 recursive）时：回落到 TTL。
+   * - 写操作后显式 invalidate（本地写不经过文件事件，等不到 watcher）。
+   */
   let cached = null
   let cacheAt = 0
+  let cachedGeneration = -1
   const CACHE_MS = 1500
 
   const snapshot = async () => {
     const now = Date.now()
-    if (cached !== null && now - cacheAt < CACHE_MS) return cached
+    const generation = watcherState === null ? -1 : watcherState.generation()
+
+    if (cached !== null) {
+      if (watcherState === null) {
+        if (now - cacheAt < CACHE_MS) return cached
+      } else if (generation === cachedGeneration) {
+        return cached
+      }
+    }
+
     const registrySummaries = typeof ctx?.skills?.list === 'function' ? await ctx.skills.list() : []
     cached = buildSnapshot(config, registrySummaries)
     cacheAt = now
+    cachedGeneration = generation
     return cached
   }
   const invalidate = () => {
     cached = null
     cacheAt = 0
+    cachedGeneration = -1
+  }
+
+  // watcher：任何目录变动 → 代数 +1 → 下次请求重扫
+  let watcherState = null
+  try {
+    const initialRoots = collectRoots({
+      cwd: config.cwd ?? process.cwd(),
+      dshHome: config.dshHome,
+      agentsHome: config.agentsHome,
+      customSkillDirs: config.customSkillDirs ?? [],
+      bundledSkillDir: config.bundledSkillDir,
+    })
+    watcherState = watchRoots(initialRoots, invalidate)
+  } catch (error) {
+    logger.warn?.('[dsh-skill-harbor] watcher unavailable, falling back to TTL', error)
   }
 
   const register = (path, methods, handler) => {
@@ -431,7 +468,39 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
     sendJson(res, 200, { ok: true, changed: result.changed, source: result.source })
   })
 
+  // ---- 偏好：GET 读 / POST 部分更新 ----
+  // 同一路径只能注册一次（宿主按绝对路径去重），方法在这里分派。
+  register('/settings', ['GET', 'POST'], async (req, res, body, method) => {
+    if (method === 'GET') {
+      const { settings, degraded, reason } = readSettings(config)
+      sendJson(res, 200, { settings, degraded, ...(reason === undefined ? {} : { reason }) })
+      return
+    }
+    try {
+      const next = writeSettings(config, body ?? {})
+      sendJson(res, 200, { ok: true, settings: next })
+    } catch (error) {
+      logger.warn?.('[dsh-skill-harbor] settings write failed', error)
+      sendJson(res, 500, { error: 'write-failed', message: String(error?.message ?? error) })
+    }
+  })
+
+  // ---- 规则包：导出 ----
+  register('/rules/export', ['GET'], async (req, res) => {
+    sendJson(res, 200, exportRulePack({ plugin: 'dsh-skill-harbor' }))
+  })
+
+  // ---- 规则包：回灌 ----
+  register('/rules/import', ['POST'], async (req, res, body) => {
+    const result = importRulePack(body)
+    sendJson(res, result.ok ? 200 : 422, result)
+  })
+
   return () => {
+    if (watcherState !== null) {
+      watcherState.close()
+      watcherState = null
+    }
     for (const dispose of disposers) {
       try {
         dispose()
