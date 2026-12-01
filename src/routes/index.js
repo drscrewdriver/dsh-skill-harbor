@@ -76,7 +76,8 @@ function atomicWrite(path, content) {
 export function registerRoutes(ctx, config = {}, deps = {}) {
   const webServer = deps.webServer ?? ctx.webServer
   if (webServer === undefined || webServer === null || typeof webServer.register !== 'function') {
-    // 没有 webserver（如纯 CLI 场景）：不注册，但 provider 仍然工作
+    // 兜底：正常路径由 apply() 的动态注入保证 webServer 就绪（纯 CLI 根本不会进来）。
+    // 单测可传 deps.webServer 绕过；形状不符时安静跳过，provider 仍然工作。
     return () => {}
   }
 

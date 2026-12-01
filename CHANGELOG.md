@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.2 — 2026-12-02 · 修 webServer 依赖声明
+
+**线上事故**：插件卡片报 `cannot get property "webServer" without inject`（0.5.1）。
+`apply()` 直接读 `ctx.webServer`，但静态 `inject` 只声明了 `skills`；Cordis 的严格
+上下文代理对未声明服务一律抛错，所以 `routes/index.js` 里「没有 webServer 就跳过」
+的兜底永远走不到。
+
+- `src/index.js`：路由改挂到 `ctx.inject(['skills', 'webServer'], cb)` 的动态子 fiber。
+  静态 `inject` **不**加 webServer —— 那是纯 CLI 无 Web composition 时的必需依赖，
+  写进去会让整插件永远等不到、静默不激活；动态注入则「webServer 就绪才注册路由」。
+- `src/routes/index.js`：兜底注释改为「正常路径由动态注入保证」，语义不变。
+- 新增 `tests/phase5b-inject.test.mjs`：钉死静态 inject 形状 + apply 不直读
+  `ctx.webServer`（用抛错的 getter 复刻严格代理）。
+- 测试 143 项全绿（141 → 143）。
+
 ## 0.3.0 — 2026-11-29 · **MVP**
 
 审计与预算。

@@ -27,8 +27,15 @@ export function apply(ctx, rawConfig = {}) {
     installProvider(ctx, config)
   }
 
-  const disposeRoutes = registerRoutes(ctx, config)
-  ctx.effect(() => disposeRoutes, 'dsh-skill-harbor.routes')
+  // webServer **不是**静态 inject：它只存在于 Web composition，纯 CLI 里没有。
+  // 写进静态 inject 会让无 Web 的 profile 把整插件判成「等不到的依赖」而不激活；
+  // 直接读 ctx.webServer 又会撞上 Cordis 的严格代理（`cannot get property
+  // "webServer" without inject`，0.5.1 的真实事故）。
+  // 因此路由挂在动态注入的子 fiber 上：webServer 就绪才注册，缺席则安静跳过。
+  ctx.inject(['skills', 'webServer'], (webCtx) => {
+    const disposeRoutes = registerRoutes(webCtx, config)
+    webCtx.effect(() => disposeRoutes, 'dsh-skill-harbor.routes')
+  })
 
   return { name, managementOnly: config.managementOnly }
 }
