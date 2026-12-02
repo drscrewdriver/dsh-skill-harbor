@@ -1,6 +1,6 @@
 // Dependency-free skeleton build: copy the JS sources into lib/ (preserving tree).
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -20,6 +20,9 @@ function walk(dir) {
     }
     if (!entry.name.endsWith('.js')) continue
     const rel = relative(src, abs)
+    // client 半不走这里：它必须内联成单个 classic script（scripts/build-client.mjs）。
+    // 原样 copy 到 lib/ 会产出一份宿主解析不了的 ESM，且与 build-client 的产物打架。
+    if (rel === 'client.js' || rel.startsWith('client' + sep)) continue
     const out = join(lib, rel)
     mkdirSync(dirname(out), { recursive: true })
     // 统一烘成 LF：CI（Linux）检出即 LF，Windows 本地检出是 CRLF ——

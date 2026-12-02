@@ -10,13 +10,46 @@
  * - `ctx.fiber.uid` 为 `number | null`，dispose 后置 `null`
  * - `SkillSummary.path` 自 0.1.7-alpha.1 起存在（engines 下界依据）
  */
+import z from '@deepseek-ai/schemastery'
 import { installProvider } from './provider/lifecycle.js'
 import { registerRoutes } from './routes/index.js'
-import { normalizeConfig } from './config.js'
+import { DEFAULT_BUDGET_LIMIT, normalizeConfig } from './config.js'
 
 export const name = 'dsh-skill-harbor'
 
 export const inject = ['skills']
+
+/**
+ * 宿主 Loader row 的 Config —— 设置面的**唯一**入口。
+ *
+ * 宿主的设置表单只从插件模块导出的 schemastery schema 派生：
+ * `packages/settings/settings/src/index.ts:426-429` 读 `entry.fiber.runtime.Config`，
+ * `describe()` 里 schema 为 undefined 直接返回 []，再由 `volatileForm(schema)`
+ * 收窄成表单（`schema.ts:37-49`，只收 `.volatile()` 字段）。没有 Config 就没有
+ * `section[data-plugin-config]`，客户端半注册的槽也永远不会被派发。
+ *
+ * 为什么 `customSkillDirs` **不**标 volatile：它要重挂 provider 与路由才生效，
+ * 标成热改会得到一个「改了没反应」的假面（比没有开关更糟）。
+ */
+export const Config = z.object({
+  budgetLimit: z.number()
+    .default(DEFAULT_BUDGET_LIMIT)
+    .min(1)
+    .max(1_000_000)
+    .description('单技能公告字符上限')
+    .volatile(),
+  announceToSystemPrompt: z.boolean()
+    .default(false)
+    .description('把技能公告写进 systemPrompt（开启时 ≤200 字）')
+    .volatile(),
+  managementOnly: z.boolean()
+    .default(false)
+    .description('只保留只读路由，不注册 provider / 工具')
+    .volatile(),
+  customSkillDirs: z.array(z.string())
+    .default([])
+    .description('自定义技能目录（改动需重新挂载）'),
+})
 
 export function apply(ctx, rawConfig = {}) {
   const config = normalizeConfig(rawConfig)

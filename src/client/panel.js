@@ -7,7 +7,11 @@
 import { api, dict } from './api.js'
 import { FILE_STATE_LABEL } from './labels.js'
 
-const CSS_ID = 'dsh-skill-harbor-style'
+// 分号必须有：下一行以 (function () { 开头，没有分号时 ASI 不会断句，
+// 解析成 'dsh-skill-harbor-style'(function(){...})() —— 直接
+// TypeError: "dsh-skill-harbor-style" is not a function（0.5.3 实测：
+// 本文件在浏览器里从来没能跑起来，这个分号是根因之一）。
+const CSS_ID = 'dsh-skill-harbor-style';
 
 /* __STAR_INLINE_BEGIN__ — 手写内联 star 面板（v1→v2→v3→v4 阶梯，_tools/star-row 计划）。
  * 本仓浏览器半边是手写 JS/无 TS 构建，插不进 star-row-copy.ts，故内联等价实现

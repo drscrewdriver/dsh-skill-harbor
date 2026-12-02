@@ -1,5 +1,68 @@
 # Changelog
 
+## 0.5.4 — 2026-12-02 · **修复：发布件里的 client 半从来没被打包**
+
+**事故面**：0.5.3 及之前**所有**版本的 npm 包内 `lib/client.js` 都是 `src/client.js` 的
+逐字节拷贝（736B，含顶层 `import`/`export`）。宿主把一批插件的 client 拼进同一个无
+`type` 的 classic script 求值 → 顶层 `import` 直接 SyntaxError → 第 24 行的
+`window.__ModuleLoader__.load(...)` 永远执行不到 → 整个客户端半静默失活（卡片/槽位空着），
+并且拖垮同批其它插件的合并脚本。
+
+**根因（全在已提交状态里）**：
+1. `scripts.build` 没有挂 `build-client` 步骤；
+2. `build.mjs` 没有 client 跳过闸，把 ESM 源原样拷成 `lib/client.js`；
+3. `scripts/build-client.mjs` 根本不存在（只活在未跟踪的工作树里）；
+4. 被 git 跟踪的产物本身就是 ESM 拷贝。
+
+→ `prepublishOnly` 跑不跑都救不了：那条 build 链产不出 bundle。
+
+**修复**：
+- `scripts/build-client.mjs`：把 `src/client.js` 及相对依赖拓扑内联成单个 IIFE classic
+  script，三道构建期闸（覆盖 / 重复标识符 / `vm.Script` 自检），任一不过即非零退出。
+- `build.mjs`：跳过 `client.js` 与 `client/**`，不再产出 ESM 拷贝。
+- `scripts.build` 串成 `build.mjs && build-client.mjs`。
+- **新增 `prepack` 闸**（此前只有 `prepublishOnly`）：`npm pack` 只触发 `prepack`，
+  从干净克隆或 CI 打包时 bundle 依然不会生成 —— 这个洞会复发。
+- `src/index.js` 补 schemastery `Config`（进设置面的唯一入口），`@deepseek-ai/schemastery`
+  写进 **`dependencies`**（pnpm 不装 peer，写 peer 会让宿主半直接 `Cannot find package`）。
+- `src/client.js` 补 `apply`/`inject`，apply 期顶层注册 `plugins.bundle.config`（key = 包名）。
+- 修 `src/client/panel.js` 的 ASI 断句（`const CSS_ID` 缺分号 → 连 ESM import 都抛
+  `TypeError: "dsh-skill-harbor-style" is not a function`）。
+- 新增 `tests/client-bundle.test.mjs`（真执行产物 + 与同批插件合并）与
+  `tests/config-schema.test.mjs`。测试 143 → 158。
+
+**发布件核对**：`npm pack` 后包内 `lib/client.js` = 69.3kB 内联 bundle，行首 `import` 0 行。
+
+## 0.5.3 — 2026-12-02 · 设置面补齐 + client 半改 classic script
+
+**两条独立故障**（findings.md §1）：client 半是 ESM 裸源，宿主按无 `type` 的
+classic script 执行 → 整批合并脚本 SyntaxError 并回退成上百次单文件请求；host 半
+没有 schemastery `Config` → entry 进不了 `configForms.describe()`，插件详情页的
+配置区整段不渲染。设置面**不是坏了，是从来没实现过**。
+
+- `src/index.js`：新增 `export const Config`（`budgetLimit` / `announceToSystemPrompt`
+  / `managementOnly` 标 `.volatile()`；`customSkillDirs` 不标 —— 它要重挂 provider，
+  标成热改会得到「改了没反应」的假面）。
+- `package.json`：`@deepseek-ai/schemastery` 写进 **`dependencies`**。计划原本写
+  `peerDependencies`，实测 pnpm 在全新 profile 里**不会**装 peer → 宿主半直接
+  `Cannot find package '@deepseek-ai/schemastery'`，插件连加载都过不去。
+- 新增 `scripts/build-client.mjs`：把 `src/client.js` 及相对依赖拓扑内联成单个
+  IIFE classic script（`lib/client.js`）。三道构建期闸，任一不过即非零退出：
+  覆盖闸（导入了模块没导出的名字）、重复标识符闸（内联后顶层重名即 SyntaxError）、
+  产物自检（`vm.Script` 解析 + 行首无 import/export + `id` 留在 `load()` 实参位）。
+  顶层作用域全部收进 IIFE，不污染同批其它插件。
+- `src/client.js`：导出 `apply(ctx)`（`inject = ['slots']`），apply 期顶层把面板注册到
+  `plugins.bundle.config`，**key = 包名**（宿主用 `pkg.name` 派发）。
+- 新增 `src/client/mount.js`（`HarborPanel`：槽 render 必须返回 ReactNode，故经一层
+  React 组件挂载裸 DOM）、`src/client/react.js`（React 单点，避免内联后重复声明）、
+  `src/client/lang.js`（浏览器语言探测）。
+- **修一个既有致命 bug**：`src/client/panel.js` 的 `const CSS_ID = '...'` 后缺分号，
+  紧跟 `(function () {` → ASI 不断句，解析成 `'...'(function(){...})()`，
+  抛 `TypeError: "dsh-skill-harbor-style" is not a function`。实测**连 ESM `import`
+  都抛**，说明这个文件从来没在任何环境跑起来过。
+- 新增测试 `tests/client-bundle.test.mjs`（9 项，含**真执行**产物 + 与同批插件合并
+  后仍各自注册）与 `tests/config-schema.test.mjs`（6 项）。测试 143 → 158。
+
 ## 0.5.2 — 2026-12-02 · 修 webServer 依赖声明
 
 **线上事故**：插件卡片报 `cannot get property "webServer" without inject`（0.5.1）。
