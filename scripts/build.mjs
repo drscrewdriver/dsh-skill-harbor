@@ -1,5 +1,5 @@
 // Dependency-free skeleton build: copy the JS sources into lib/ (preserving tree).
-import { mkdirSync, readdirSync, copyFileSync, statSync, rmSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -22,7 +22,9 @@ function walk(dir) {
     const rel = relative(src, abs)
     const out = join(lib, rel)
     mkdirSync(dirname(out), { recursive: true })
-    copyFileSync(abs, out)
+    // 统一烘成 LF：CI（Linux）检出即 LF，Windows 本地检出是 CRLF ——
+    // 不归一化会让 `git diff --exit-code -- lib` 在 release 门禁里全量假红（0.5.3-rc.1 实例）。
+    writeFileSync(out, readFileSync(abs, 'utf8').replace(/\r\n/g, '\n'), 'utf8')
     count += 1
   }
 }
