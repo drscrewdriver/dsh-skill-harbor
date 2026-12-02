@@ -131,3 +131,12 @@ node -e "import('./package/lib/index.js').then(m=>console.log(Object.keys(m)))"
 | 产物 | `lib/client.js` 69,276 B，2 模块校验通过（`vm.Script` + 行首 import = 0） |
 | 坏版本 | 0.4.0 / 0.5.0 / 0.5.1 / 0.5.2 / 0.5.3 / 0.5.3-rc.1 / 0.4.0-rc.4 全部 **deprecate**（不收回） |
 | 遗留 | `dist-tags.rc` 仍是 `0.5.3-rc.1`（已 deprecate），`next` 仍是 `0.4.0-rc.4` —— 建议下次发版顺手挪或删 |
+## 7. 与 `RELEASE-PLAN.md` 的分工
+
+| 维度 | 本文件（RELEASE.md） | `docs/RELEASE-PLAN.md` |
+|---|---|---|
+| 回答什么 | 谁在什么条件下做什么（版本阶梯 / 11 节点 / 坏版本处置 / 发布后五项） | **这一版**包含哪些改动、各自属于哪个版本、本次节点的实际落点 |
+| 变不变 | 不随版本变 | 每版新建或重写（发布后把实际值回填进节点表） |
+| 真源 | 节点顺序、处置阶梯 | 版本归属、实际值、已发布记账 |
+
+写里程碑时不要再塞进 `.agents/plans/<plan>/tasks.md` 的尾巴 —— 那是执行记录，不是规划产物。
