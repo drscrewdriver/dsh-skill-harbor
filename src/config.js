@@ -13,25 +13,49 @@ export const DEFAULT_BUDGET_LIMIT = 4000
 export const ANNOUNCEMENT_HARD_LIMIT = 200
 
 /**
+ * 解包 schemastery 的 `.volatile()` 访问器。
+ *
+ * 真机取证（raw cordis 组合，0.6.1）：标了 volatile 的字段经 schema 解析后
+ * **不是标量**，而是 `{ get(), [Symbol(cosmokit.volatile.write)] }` 访问器对象 ——
+ * 直接读 `input.managementOnly === true` 恒为 false，于是 `managementOnly: true`
+ * 形同虚设（provider 照旧注册）。这里统一按「访问器就取值、标量直接用」收敛。
+ */
+function readConfigValue(value) {
+  if (value === null || typeof value !== 'object') return value
+  if (typeof value.get === 'function') {
+    try {
+      return value.get()
+    } catch {
+      return undefined
+    }
+  }
+  return value
+}
+
+/**
  * 配置的默认值与归一化。
  * `managementOnly` 为 true 时**不注册 provider、不注册工具、不碰技能目录**。
  */
-export function normalizeConfig(input = {}) {
+export function normalizeConfig(rawInput = {}) {
+  const input = rawInput ?? {}
+  const budgetLimit = Number(readConfigValue(input.budgetLimit))
+  const customSkillDirs = readConfigValue(input.customSkillDirs)
+
   return {
     cwd: typeof input.cwd === 'string' ? input.cwd : process.cwd(),
     dshHome: typeof input.dshHome === 'string' ? input.dshHome : undefined,
     agentsHome: typeof input.agentsHome === 'string' ? input.agentsHome : undefined,
-    customSkillDirs: Array.isArray(input.customSkillDirs) ? input.customSkillDirs : [],
+    customSkillDirs: Array.isArray(customSkillDirs) ? customSkillDirs : [],
     bundledSkillDir: typeof input.bundledSkillDir === 'string' ? input.bundledSkillDir : undefined,
 
-    budgetLimit: Number.isFinite(input.budgetLimit) && input.budgetLimit > 0
-      ? input.budgetLimit
+    budgetLimit: Number.isFinite(budgetLimit) && budgetLimit > 0
+      ? budgetLimit
       : DEFAULT_BUDGET_LIMIT,
 
     // 默认**不**往 systemPrompt 写公告
-    announceToSystemPrompt: input.announceToSystemPrompt === true,
+    announceToSystemPrompt: readConfigValue(input.announceToSystemPrompt) === true,
 
-    managementOnly: input.managementOnly === true,
+    managementOnly: readConfigValue(input.managementOnly) === true,
   }
 }
 

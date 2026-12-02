@@ -1,4 +1,41 @@
 # Changelog
+## 0.6.1-rc.1 — 2026-12-02 · **provider 契约修复（白屏 / 递归 / 配置面板）**
+
+0.6.0 被激活后整页白屏的根因是 provider 违反宿主候选契约，且 `list()` 回调注册表造成
+无限递归。本版只修 provider 这一面，不动路由 / 审计 / 预算 / 字典 / star 面板。
+
+**事故面（三项缺陷，真机复现）**
+- 候选缺 `provider` 字段、用宿主不认的 `modelInvocable`、`description` 可能是 `undefined`；
+  宿主 `validateCandidate` 在 provider 的 try/catch **之外**执行，第一条候选即抛
+  `returned skill "..." with a non-string provider` → `ctx.skills.list()` 整体 reject → 白屏。
+- `list()` 内 `await ctx.skills.list()` 重入注册表：宿主 `collect()` 只有 revision 缓存、
+  无 in-flight 去重，实测递归深度 401 层（栈未爆是因为每层 catch 吞掉）。
+- 没有 `get(candidate)`：用户 `/技能名` 命中本插件候选时是 `provider.get is not a function`。
+
+**修复点**
+- 新增 `src/provider/candidates.js`：observation → SkillCandidate 的唯一转换点，
+  `name` kebab-case 校验（不合规丢弃并计数告警）、`description` 空则回落技能名、
+  `invocation` 双 boolean、`provider` 恒等于注册名、`locator` 携带路径。
+- `list()` 不再读注册表（`registrySummaries: []`），返回 `{ candidates, complete }` 显式观察对象；
+  逐条映射失败只丢该条，外层异常降级为 `{ candidates: [], complete: false }`。
+- 补 `get(candidate)`：读 `locator.path` → 去 frontmatter → 返回 SkillDefinition；
+  无本地文件 / 读失败抛 `SKILL_NO_LOCAL_FILE` / `SKILL_READ_FAILED`。
+- 修 `normalizeConfig`：schemastery `.volatile()` 字段经 schema 解析后是 `{ get() }` 访问器
+  而非标量，直接比对 `=== true` 恒假 —— 真机上 `managementOnly` 曾是**假开关**（provider 照旧注册）。
+
+**验证**
+- 用宿主真实 `@deepseek-ai/dsh-skill`（0.2.1-rc.5 随包）组合出真 registry 跑通：
+  `ctx.skills.list()` 返回 2 条我们的候选（不再抛）、`ctx.skills.get('alpha-skill')` 正文无 frontmatter、
+  `managementOnly: true` 时候选数 0。
+- 新增 `tests/provider-contract.test.mjs`（16 项）：逐条复刻 `validateCandidate`/`validateDefinition`、
+  反例（大写目录名 / 空描述 / 缺 provider）、递归回归（假 `ctx.skills.list` 抛错仍能枚举）、
+  30+ 技能 <200ms。
+- 测试 158 项 → **174 项**全绿；`npm run build` 后 dist 冒烟：`lib/client.js` `vm.Script` 通过、
+  行首 import/export = 0；`lib/index.js` 导出 `Config,apply,inject,name`。
+
+**未覆盖**
+- GUI 真机（`/` 唤起枚举不白屏、详情页 `section[data-plugin-config]` 三页签）本版**未实机复测**：
+  需要一次性 disposable profile 或用户侧验证；按计划不预设面板会随 provider 修复自动恢复。
 
 ## 0.6.0 — 2026-12-02 · **发版闸门与版本矩阵（运行期行为无变化）**
 

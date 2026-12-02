@@ -165,7 +165,8 @@ test('installProvider: 异步续体守卫 —— fiber 销毁后 list() 返回�
   // 在 list 之前销毁 fiber
   ctx.fiber.uid = null
   const result = await provider.list()
-  assert.deepEqual(result, [], '已销毁的 fiber 不得返回技能')
+  // 0.6.1 起 list() 返回显式观察对象：销毁状态即「枚举未完成」
+  assert.deepEqual(result, { candidates: [], complete: false }, '已销毁的 fiber 不得返回技能')
 })
 
 test('isMounted: 覆盖 null / undefined / 正常三种情况', () => {
