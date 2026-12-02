@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.6.0-rc.1 — 2026-12-02 · **预发：发版闸门与版本矩阵（运行期行为无变化）**
+
+本版是**发布工程版**：不改插件运行期行为，只把「发版这件事」变成可核对的闸门与矩阵。
+0.5.4 已把代码修复发完（client 半内联成 classic script + `prepack` 闸），本版不再重复交付它 ——
+升级到 0.6.0 后界面行为与 0.5.4 一致。
+
+**新增闸门（此前不存在）**
+- `scripts/check-release.mjs`：零依赖发版闸，五查任一不过即非零退出 ——
+  ① 三处版本一致（`package.json` / `dsh.plugin.json` / `--version` 实参）；
+  ② `CHANGELOG.md` 有对应 `## <version>` 段；③ 重跑 build 后 `lib/` 无 diff；
+  ④ `lib/client.js` 是 classic script（`vm.Script` 解析通过、行首 import/export = 0、
+  含 `__ModuleLoader__.load({ id: 'dsh-skill-harbor'`）；⑤ 晋级时 `lib/` 与上一个 rc tag
+  逐文件 sha256 一致（版本号字符串归一后比）。
+- `.github/workflows/ci.yml`：push / PR 跑 `npm install` → `npm run build` → `npm test` →
+  `git diff --exit-code -- lib` → `check-release`。此前本仓只有打 tag 才跑 `release.yml`，
+  push 与 PR 完全无门禁。
+- `package.json` 增 `check-release` 脚本。
+
+**文档**
+- `docs/RELEASE-PLAN.md`：版本矩阵三张表（已发布记账 / 未落地改动 → 版本归属 / 本版节点表），
+  与 `docs/RELEASE.md`（流程手册，不随版本变）职责分开，里程碑不再散落在 plan 尾部。
+
+**矩阵同步**
+- `_tools/release-matrix.json` 本仓条目：`version` 0.5.0 → 0.6.0、`hasCiYml` false → true、
+  `gate` 增 `npm run check-release`、`scriptsAll` 纳入 `build:client` / `prepack` / `check-release`。
+
+**测试**：158 项不变（本版未改运行期代码）。闸门自证走五条破坏实验：版本不一致 / 缺 CHANGELOG 段 /
+lib 脏 / 行首 import / 晋级夹带代码，各返回 `FAIL <检查名>` 且 exit 1，还原后 exit 0。
+
 ## 0.5.4 — 2026-12-02 · **修复：发布件里的 client 半从来没被打包**
 
 **事故面**：0.5.3 及之前**所有**版本的 npm 包内 `lib/client.js` 都是 `src/client.js` 的
