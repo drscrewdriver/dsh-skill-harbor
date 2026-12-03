@@ -215,6 +215,7 @@ function injectStyles() {
     .dshh-state[data-state="editable"] { background: #2e7d3233; color: #4caf50; }
     .dshh-state[data-state="provider-file"] { background: #ed6c0233; color: #ff9800; }
     .dshh-state[data-state="virtual"] { background: #9e9e9e33; color: #9e9e9e; }
+    .dshh-state[data-state="linked"] { background: #2196f333; color: #2196f3; }
     .dshh-shadowed { opacity: 0.55; }
     .dshh-shadow-tag { font-size: 11px; color: #ff9800; }
     .dshh-btn { padding: 3px 8px; border-radius: 3px; border: 1px solid var(--dsw-alias-border, #3336); background: transparent; color: inherit; cursor: pointer; }
@@ -384,6 +385,30 @@ export function createPanel(options = {}) {
   }
 
   function buildActions(skill) {
+    // 链接态：只提供「禁用/恢复链接」。绝不提供内容写入 —— 目标是第三方产物。
+    if (skill.fileState === 'linked') {
+      if (skill.canDisable !== true) return el('span', {})
+      const disabled = skill.disabledByName === true
+      return el('span', {}, [
+        el('button', {
+          className: 'dshh-btn',
+          text: disabled ? t.actionEnableLink : t.actionDisableLink,
+          onClick: async () => {
+            if (!disabled && !window.confirm(t.linkDisableConfirm)) return
+            try {
+              if (disabled) await api.enableLink(skill.name)
+              else await api.disableLink(skill.name)
+              await refresh()
+            } catch (error) {
+              state.error = error.message
+              render()
+            }
+          },
+        }),
+        el('span', { className: 'dshh-shadow-tag', text: skill.linkTarget ? ` → ${skill.linkTarget}` : '' }),
+      ])
+    }
+
     // provider-file / virtual 一律不渲染写控件
     if (!skill.writable) return el('span', {})
 
@@ -480,8 +505,17 @@ export function createPanel(options = {}) {
     render()
     try {
       if (tab === 'overview') {
-        const data = await api.list()
-        state.skills = data.skills
+        const [data, disabledInfo] = await Promise.all([
+          api.list(),
+          // 禁用态是独立文件；取不到不影响列表（降级为空）
+          api.listDisabled().catch(() => ({ disabled: {} })),
+        ])
+        const disabledNames = new Set(Object.keys(disabledInfo?.disabled ?? {}))
+        state.skills = data.skills.map(skill =>
+          skill.fileState === 'linked'
+            ? { ...skill, disabledByName: disabledNames.has(skill.name) }
+            : skill,
+        )
         state.duplicates = data.duplicates
         state.totals = data.totals
       } else if (tab === 'audit') {

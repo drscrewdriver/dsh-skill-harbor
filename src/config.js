@@ -5,6 +5,7 @@
  * 标 `.volatile()` 自动生成。这里只声明字段语义；具体 schema 对象由宿主
  * 的 config schema 机制消费。
  */
+import { join } from 'node:path'
 
 /** 单技能公告字符上限的默认值。 */
 export const DEFAULT_BUDGET_LIMIT = 4000
@@ -35,16 +36,32 @@ function readConfigValue(value) {
 /**
  * 配置的默认值与归一化。
  * `managementOnly` 为 true 时**不注册 provider、不注册工具、不碰技能目录**。
+ *
+ * 根路径默认值（2026-12-04 实机事故）：`dshHome` / `agentsHome` / `bundledSkillDir`
+ * 原本**没有默认值**，cordis.patch 里也没配 → 三个根全是 undefined → 只剩 registry
+ * 兜底；表现为面板「只有内置 9 条、用户 ~/.agents/skills 的 19 个技能一个都不列」。
+ * 这里按环境变量推导，保证零配置也能扫到用户级技能。
  */
 export function normalizeConfig(rawInput = {}) {
   const input = rawInput ?? {}
   const budgetLimit = Number(readConfigValue(input.budgetLimit))
   const customSkillDirs = readConfigValue(input.customSkillDirs)
 
+  // DSH_HOME 优先；否则从 USERPROFILE/HOME 推 ~/.dsh（与宿主 resolveProfileDir 同义）。
+  const envHome = process.env.USERPROFILE ?? process.env.HOME ?? ''
+  const envDshHome = process.env.DSH_HOME
+  const dshHome = typeof input.dshHome === 'string' && input.dshHome !== ''
+    ? input.dshHome
+    : (typeof envDshHome === 'string' && envDshHome !== '' ? envDshHome : (envHome === '' ? undefined : join(envHome, '.dsh')))
+  // agentsHome 与 dshHome 同级：~/.agents（宿主 skill 的 user-agents 根）。
+  const agentsHome = typeof input.agentsHome === 'string' && input.agentsHome !== ''
+    ? input.agentsHome
+    : (envHome === '' ? undefined : join(envHome, '.agents'))
+
   return {
     cwd: typeof input.cwd === 'string' ? input.cwd : process.cwd(),
-    dshHome: typeof input.dshHome === 'string' ? input.dshHome : undefined,
-    agentsHome: typeof input.agentsHome === 'string' ? input.agentsHome : undefined,
+    dshHome,
+    agentsHome,
     customSkillDirs: Array.isArray(customSkillDirs) ? customSkillDirs : [],
     bundledSkillDir: typeof input.bundledSkillDir === 'string' ? input.bundledSkillDir : undefined,
 

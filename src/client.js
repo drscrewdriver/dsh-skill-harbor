@@ -14,6 +14,7 @@ import { React } from './client/react.js'
 import { createPanel } from './client/panel.js'
 import { LOCALES, LOCALE_IDS } from './client/locales.js'
 import { HarborPanel } from './client/mount.js'
+import { report } from './client/diag.js'
 
 const id = 'dsh-skill-harbor'
 
@@ -29,12 +30,52 @@ const inject = ['slots']
  */
 function apply(ctx) {
   const slots = ctx?.slots ?? ctx?.get?.('slots')
-  if (slots === undefined || slots === null) return
-
-  slots.inject('plugins.bundle.config', () => slots.register(
-    { name: 'plugins.bundle.config', key: id },
-    () => React.createElement(HarborPanel),
-  ))
+  if (slots === undefined || slots === null) {
+    console.warn('[dsh-skill-harbor] client apply: slots unavailable; config slot will NOT register')
+    report('apply:no-slots', { hasSlots: false, inject: ctx?.fiber?.inject })
+    return
+  }
+  try {
+    report('apply:registering', { hasSlots: true, inject: ctx?.fiber?.inject })
+    // `slots.inject(name, fn)` = 等 owner 出现才执行 fn。
+    // 关键诊断：上报必须放在**回调内部**，否则无法区分「apply 跑过」与
+    // 「register 回调真的执行了」——上一版就是栽在这里（回调可能永不执行）。
+    const dispose = slots.inject('plugins.bundle.config', () => {
+      report('inject-callback:fired', { hasSlots: true })
+      try {
+        const reg = slots.register(
+          { name: 'plugins.bundle.config', key: id },
+          () => React.createElement(HarborPanel),
+        )
+        // 决定性回读：宿主 `keysOf('plugins.bundle.config')` 用的就是
+        // `slots.entries(name)`。若这里读得到 key，账本必然认；读不到说明
+        // 注册进了别的注册表（或 key 被吞），设置卡永远不会渲染。
+        let entries = null
+        try {
+          const list = slots.entries('plugins.bundle.config')
+          entries = Array.isArray(list)
+            ? list.map(e => ({
+                key: e?.options?.key ?? null,
+                name: e?.options?.name ?? null,
+                id: e?.options?.id ?? null,
+              }))
+            : String(list)
+        } catch (error) {
+          entries = 'entries-threw: ' + String(error?.message ?? error)
+        }
+        report('register:done', { hasSlots: true, extra: { key: id, entries } })
+        return reg
+      } catch (error) {
+        report('register:threw', { hasSlots: true, error: String(error?.message ?? error) })
+        throw error
+      }
+    })
+    report('apply:injected', { hasSlots: true })
+    return dispose
+  } catch (error) {
+    console.error('[dsh-skill-harbor] client apply: slot registration failed', error)
+    report('apply:register-failed', { hasSlots: true, error: String(error?.message ?? error) })
+  }
 }
 
 function factory(_require) {

@@ -177,3 +177,104 @@ test('产物不依赖宿主 external 声明：react 走 require', () => {
   assert.deepEqual(PKG.dsh.client.external ?? [], [],
     'react 是宿主共享模块表的静态项，写进 external 会被判「自答自身依赖」而抛错')
 })
+
+/**
+ * 守卫：HarborPanel 的 ref 必须真的挂到返回元素上。
+ *
+ * 实案（0.6.1-rc.1~rc.5）：`useRef` 建了却没写进 `createElement` 的 props，
+ * `host.current` 恒为 null → useEffect 第一行 return → panel 永不挂载。
+ * 此时 slot 注册**是成功的**（宿主 section[data-plugin-config] 存在、ledger 也认），
+ * 只是里面空的 —— 用户看到就是「设置面根本不存在」，且构建/单测全绿。
+ * 静态扫产物即可锁死：ref 与会话容器必须在同一处。
+ */
+test('HarborPanel 必须把 ref 挂到返回的容器上（否则 panel 永不挂载）', () => {
+  const mountSrc = readFileSync(join(ROOT, 'src', 'client', 'mount.js'), 'utf8')
+  const mountBundle = BUNDLE
+
+  for (const [name, src] of [['src/client/mount.js', mountSrc], ['lib/client.js', mountBundle]]) {
+    assert.match(src, /className:\s*'dshh-mount'/, `${name}: 必须渲染 .dshh-mount 容器`)
+    assert.match(src, /ref:\s*host/, `${name}: createElement 必须带 ref: host —— 漏了它 host.current 恒为 null，panel 永不挂载`)
+  }
+
+  // 行为验证：真实模拟 React（ref 在挂载时被赋值），useEffect 随后必须能拿到节点。
+  let effectFn = null
+  let refObject = null
+  const RealishReact = {
+    createElement: (type, props) => ({ type, props: props ?? {} }),
+    useRef: (initial) => { refObject = { current: initial }; return refObject },
+    useEffect: (fn) => { effectFn = fn },
+  }
+  const mod = (() => {
+    const registrations = []
+    // 真实 DOM 的最小替身：panel 的 injectStyles 走 document.createElement +
+    // head.appendChild，节点自己还要能 append/replaceChildren/setAttribute。
+    const makeNode = (tag) => ({
+      tagName: tag, children: [], attrs: {}, className: '', id: '', textContent: '',
+      style: {},
+      setAttribute(k, v) { this.attrs[k] = v },
+      getAttribute(k) { return this.attrs[k] ?? null },
+      append(...kids) { this.children.push(...kids) },
+      appendChild(kid) { this.children.push(kid); return kid },
+      replaceChildren(...kids) { this.children = [...kids] },
+      remove() {},
+      addEventListener() {},
+      classList: { add() {}, remove() {}, toggle() {} },
+    })
+    const head = makeNode('head')
+    const sandbox = {
+      window: { __ModuleLoader__: { load: (entry) => registrations.push(entry) } },
+      console,
+      navigator: { language: 'zh' },
+      document: {
+        head,
+        getElementById: () => null,
+        createElement: makeNode,
+        baseURI: 'http://127.0.0.1:1/',
+      },
+      // panel 挂载后会异步 refresh()（GET /list 等）：这里必须回一个形状合法的
+      // 载荷，否则 renderTable 读到 undefined.skills 会在测试结束后抛
+      // unhandledRejection，把整份测试文件判红。
+      fetch: (url) => {
+        const body = String(url).includes('/list')
+          ? { skills: [], duplicates: [], totals: { all: 0, editable: 0, providerFile: 0, virtual: 0, shadowed: 0 } }
+          : {}
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(body) })
+      },
+      URL,
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      setTimeout,
+    }
+    sandbox.globalThis = sandbox
+    vm.createContext(sandbox)
+    new vm.Script(BUNDLE, { filename: 'client.js' }).runInContext(sandbox)
+    return registrations[0].factory((n) => (n === 'react' ? RealishReact : {}))
+  })()
+
+  let component = null
+  const slots = { inject: (n, f) => f(), register: (o, c) => { component = c; return {} }, entries: () => [] }
+  mod.apply({ slots })
+  assert.equal(typeof component, 'function', 'apply 必须注册一个组件')
+
+  // 注册的组件是 `() => React.createElement(HarborPanel)` 这层包装：
+  // 调用它得到的是 HarborPanel 组件本身（宿主随后会渲染它）。
+  const inner = component()
+  const innerComponent = typeof inner === 'function' ? inner : inner?.type
+  assert.equal(typeof innerComponent, 'function', '包装组件必须返回 HarborPanel 组件')
+
+  const vnode = innerComponent()
+  assert.equal(vnode.props.className, 'dshh-mount')
+  assert.ok(vnode.props.ref !== undefined, 'createElement 的 props 里必须有 ref')
+  assert.ok(refObject !== null, 'useRef 必须被调用')
+
+  // React 在挂载时把真实 DOM 节点写进 ref.current，然后跑 effect。
+  // 这里用记账容器：只关心 effect 是否真的往容器里 append 了东西
+  // （ref 没挂上时 effect 第一行就 return，append 永远不会被调用）。
+  const appended = []
+  const container = { append(n) { appended.push(n) }, replaceChildren() {} }
+  refObject.current = container
+  assert.equal(typeof effectFn, 'function', 'useEffect 必须注册挂载逻辑')
+  const cleanup = effectFn()
+  assert.equal(appended.length, 1,
+    'effect 跑完后必须往容器里 append 一个 panel 节点（ref 没挂上时这里是 0）')
+  assert.equal(typeof cleanup, 'function', '必须返回清理函数')
+})

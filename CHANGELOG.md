@@ -1,4 +1,48 @@
 # Changelog
+## 0.6.1-rc.8 — 2026-12-04 · **设置面修复 + 用户技能扫描 + 链接技能反篡改禁用**
+
+rc.1 修好 provider 之后，真机暴露了三层问题，本版一并收口。
+
+**① 设置面整段不出现（rc.2 → rc.6）**
+- 现象：插件详情页有 README / 版本 / 来源，但宿主 `section[data-plugin-config]` 内容为空。
+- 根因链：`dsh.client.inject` 原为 `[]`（未声明 slots 依赖）→ 后经 rc.6 定位到真凶：
+  `src/client/mount.js` 的 `HarborPanel` 返回容器时**漏了 `ref: host`**，`host.current` 恒为
+  `null`，`useEffect` 第一行即 return，`createPanel()` 从未执行 —— slot 注册本身成功，仅内容空。
+- 修复：`dsh.client.inject` 补 `dsh-client-locale` / `dsh-client-ui-slots` / `dsh-client-ui-settings`；
+  `HarborPanel` 补 `ref: host`；新增 `src/client/diag.js` + `src/routes/diag.js`
+  （`/diag` 落盘 `~/.dsh/skill-harbor/diag.jsonl`，让 silent 失败可观测）。
+- 守卫：`tests/client-bundle.test.mjs` 增「ref 必须挂到返回容器」断言。
+
+**② 面板只有 9 条内置、用户技能一条不列（rc.7）**
+- 根因：`normalizeConfig` 中 `dshHome` / `agentsHome` / `bundledSkillDir` **全无默认值**，
+  `cordis.patch.yml` 也未配置 → 三个根均 undefined → 磁盘扫描 0 命中，全靠 registry 兜底。
+- 修复：按 `$DSH_HOME` / `$USERPROFILE` 推导默认根（`~/.dsh`、`~/.agents`），显式配置仍优先。
+- 附修：registry 兜底分支的 `rank` 原为 `Number.MAX_SAFE_INTEGER`（面板显示
+  `9007199254740991`、遮蔽判定失真）→ 改走官方表 `rankOf(source)`（bundled=600 / user-agents=500）。
+
+**③ 链接型（junction / symlink）技能无法识别与禁用（rc.8）**
+- 背景：`~/.agents/skills/ego-browser` 是指向 `C:\Program Files\Citro Labs\ego lite\...` 的
+  **junction**（`file_attributes=0x410`，reparse 但 `isSymbolicLink()` 为 false）——
+  插件既没标出它是链接，也无法在不动目标文件的前提下停用它。
+- 新增 `src/collect/disable-link.js`：识别 reparse point（junction / symlink / 目录符号链接），
+  以**重命名禁用**（`<name>` → `<name>.disabled`）实现停机，**绝不触碰目标目录内容**（反篡改）；
+  恢复即改回原名；`reconcile()` 扫描遗留 `.disabled` 并按 tombstone 清理。
+- 新增 `src/collect/unlink.js`（链接判定与安全删除辅助）、`src/routes/index.js` 增
+  `/link/disable`、`/link/enable`、`/link/reconcile` 三路由，`/list` 输出补 `linked` / `disabled`。
+- UI：`labels.js` 增 `linked` 状态；10 语 locales 补 `stateLinked` / `linkDisable` / `linkEnable` /
+  `linkDisableConfirm` 等键；`panel.js` 对 linked 条目渲染「禁用 / 恢复」而非「启用 / 删除」。
+- 测试 174 → **181 项**全绿（新增 `tests/link-disable.test.mjs` 6 项）。
+
+**真机验证**
+- 面板已渲染（总览 / 审计 / 预算 三页签）；
+- 扫描 `~/.agents/skills` 得 18 条用户技能（rank 500 / editable）+ 内置 bundled 条目（rank 600）；
+- `ego-browser` 实测：识别为 linked → 禁用后目录改名 `ego-browser.disabled`、目标 SKILL.md
+  字节不变 → 恢复回原名、tombstone 清空。
+
+**产物**
+- tgz `dist/dsh-skill-harbor-0.6.1-rc.8.tgz`；profile 以 `file:` pin 指向本地 tgz，
+  pnpm-lock integrity 与 tgz 实测一致。
+
 ## 0.6.1-rc.1 — 2026-12-02 · **provider 契约修复（白屏 / 递归 / 配置面板）**
 
 0.6.0 被激活后整页白屏的根因是 provider 违反宿主候选契约，且 `list()` 回调注册表造成

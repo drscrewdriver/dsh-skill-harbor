@@ -8,24 +8,37 @@
 import { React } from './react.js'
 import { createPanel } from './panel.js'
 import { detectLang } from './lang.js'
+import { report } from './diag.js'
 
 export function HarborPanel() {
   const host = React.useRef(null)
 
   React.useEffect(() => {
     const node = host.current
-    if (node === null || node === undefined) return undefined
-    // panel 自带 destroy()：清定时器 / 摘事件监听 / 保留 style 标签
-    const panel = createPanel({ lang: detectLang() })
-    node.append(panel.node)
-    return () => {
-      try {
-        panel.destroy()
-      } finally {
-        node.replaceChildren()
+    if (node === null || node === undefined) {
+      report('no-node', { error: 'useRef 未挂到返回元素上' })
+      return undefined
+    }
+    try {
+      // panel 自带 destroy()：清定时器 / 摘事件监听 / 保留 style 标签
+      const panel = createPanel({ lang: detectLang() })
+      node.append(panel.node)
+      report('mounted', { extra: { children: node.childElementCount ?? 1 } })
+      return () => {
+        try {
+          panel.destroy()
+        } finally {
+          node.replaceChildren()
+        }
       }
+    } catch (error) {
+      report('error', { error: String(error?.stack ?? error?.message ?? error).slice(0, 400) })
+      return undefined
     }
   }, [])
 
-  return React.createElement('div', { className: 'dshh-mount' })
+  // ⚠️ ref 必须真的挂到返回的元素上：曾经漏了这一项，host.current 恒为 null，
+  // useEffect 第一行就 return → panel 永不挂载，而 slot 注册本身是成功的
+  // （宿主 section[data-plugin-config] 存在但内容为空，表现为「设置面不存在」）。
+  return React.createElement('div', { className: 'dshh-mount', ref: host })
 }

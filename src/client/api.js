@@ -69,6 +69,10 @@ export const api = {
   remove: path => request('/delete', { method: 'POST', body: { path } }),
   importArchive: (archive, targetSource) =>
     request('/import', { method: 'POST', body: { archive, targetSource } }),
+  // 链接式技能：禁用/启用（禁用=改名，只动链接本身，不碰目标）
+  disableLink: name => request('/link/disable', { method: 'POST', body: { name } }),
+  enableLink: name => request('/link/enable', { method: 'POST', body: { name } }),
+  listDisabled: () => request('/link/disabled'),
 }
 
 /** 取某语言的字典，缺省回落 zh。 */

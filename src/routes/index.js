@@ -22,6 +22,8 @@ import { makeSource, isCommitSha, checkUpdate, applySync } from '../market/sourc
 import { readSources, saveSource } from '../market/store.js'
 import { readSettings, writeSettings } from '../settings.js'
 import { exportRulePack, importRulePack } from '../audit/ruleset.js'
+import { disableLink, enableLink, sweepRebuiltLinks, readDisabled, isLinkPath } from '../collect/disable-link.js'
+import { appendDiag, diagFile } from './diag.js'
 
 function listSources(config) {
   return readSources(config).sources
@@ -121,16 +123,39 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
   }
 
   // watcher：任何目录变动 → 代数 +1 → 下次请求重扫
+  // 顺带跑「重建即清理」：外部若把我们禁用过的链接重新建回来，这里立刻摘掉新建那条
+  // （只删链接本身，不碰目标；`.disabled` 版本保持不动）。
   let watcherState = null
+  let initialRoots = []
   try {
-    const initialRoots = collectRoots({
+    initialRoots = collectRoots({
       cwd: config.cwd ?? process.cwd(),
       dshHome: config.dshHome,
       agentsHome: config.agentsHome,
       customSkillDirs: config.customSkillDirs ?? [],
       bundledSkillDir: config.bundledSkillDir,
     })
-    watcherState = watchRoots(initialRoots, invalidate)
+    const onRootsChanged = () => {
+      invalidate()
+      for (const root of initialRoots) {
+        try {
+          const swept = sweepRebuiltLinks(config, root.path)
+          if (swept.cleaned.length > 0) {
+            logger.warn?.('[dsh-skill-harbor] re-disabled rebuilt link(s)', swept.cleaned.join(', '))
+            invalidate()
+          }
+        } catch {
+          /* 巡检失败不影响 watcher */
+        }
+      }
+    }
+    watcherState = watchRoots(initialRoots, onRootsChanged)
+    // 启动即巡检一次：覆盖「上次退出后、这次启动前」被重建的情况
+    try {
+      for (const root of initialRoots) sweepRebuiltLinks(config, root.path)
+    } catch {
+      /* ignore */
+    }
   } catch (error) {
     logger.warn?.('[dsh-skill-harbor] watcher unavailable, falling back to TTL', error)
   }
@@ -162,6 +187,16 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
         // 只有 editable 才暴露 path，且可写
         path: observation.fileState === FILE_STATE.EDITABLE ? observation.path : null,
         writable: isWritable(observation),
+        // 链接态：暴露链接自身路径与目标，供 UI 展示「它指向哪」并给禁用按钮。
+        // writable 恒 false（绝不跟随写入目标）；canDisable 表示可改名禁用。
+        ...observation.fileState === FILE_STATE.LINKED
+          ? {
+            linkPath: observation.linkPath ?? null,
+            linkTarget: observation.linkTarget ?? null,
+            linkBroken: observation.linkBroken === true,
+            canDisable: typeof observation.linkPath === 'string',
+          }
+          : {},
       })),
       duplicates: snap.duplicates.map(group => ({
         name: group.name,
@@ -173,9 +208,72 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
         editable: snap.observations.filter(o => o.fileState === FILE_STATE.EDITABLE).length,
         providerFile: snap.observations.filter(o => o.fileState === FILE_STATE.PROVIDER_FILE).length,
         virtual: snap.observations.filter(o => o.fileState === FILE_STATE.VIRTUAL).length,
+        linked: snap.observations.filter(o => o.fileState === FILE_STATE.LINKED).length,
         shadowed: snap.observations.filter(o => o.shadowedBy !== undefined).length,
       },
     })
+  })
+
+  // ---- 写：禁用/启用链接式技能 ----
+  // 禁用 = 把链接改名为 `<name>.disabled`（保留链接、不碰目标），并记 tombstone；
+  // 之后外部若重建同名链接，watcher 会自动摘掉新建的那条（见 sweepRebuiltLinks）。
+  register('/link/disable', ['POST'], async (req, res, body) => {
+    const snap = await snapshot()
+    const name = body?.name
+    if (typeof name !== 'string' || name === '') {
+      sendJson(res, 400, { error: 'name-required' })
+      return
+    }
+
+    // 只接受本次扫描里真实存在的 linked 条目 —— 防任意路径改名
+    const observation = snap.observations.find(
+      o => o.name === name && o.fileState === FILE_STATE.LINKED && typeof o.linkPath === 'string',
+    )
+    if (observation === undefined) {
+      sendJson(res, 404, { error: 'link-not-found' })
+      return
+    }
+
+    const linkPath = observation.linkPath
+    const rootPath = linkPath.slice(0, Math.max(0, linkPath.length - name.length - 1))
+    if (!isLinkPath(linkPath)) {
+      sendJson(res, 409, { error: 'not-a-link' })
+      return
+    }
+
+    const outcome = disableLink(config, rootPath, name)
+    if (!outcome.ok) {
+      sendJson(res, outcome.reason === 'permission-denied' ? 403 : 409, { error: outcome.reason })
+      return
+    }
+    invalidate()
+    sendJson(res, 200, { ok: true, name, renamedTo: outcome.renamedTo, restored: outcome.restored })
+  })
+
+  register('/link/enable', ['POST'], async (req, res, body) => {
+    const name = body?.name
+    if (typeof name !== 'string' || name === '') {
+      sendJson(res, 400, { error: 'name-required' })
+      return
+    }
+    const table = readDisabled(config)
+    const entry = table[name]
+    if (entry === undefined || typeof entry.rootPath !== 'string') {
+      sendJson(res, 404, { error: 'not-disabled' })
+      return
+    }
+    const outcome = enableLink(config, entry.rootPath, name)
+    if (!outcome.ok) {
+      sendJson(res, 409, { error: outcome.reason })
+      return
+    }
+    invalidate()
+    sendJson(res, 200, { ok: true, name, restored: outcome.restored })
+  })
+
+  // ---- 读：当前禁用态清单 ----
+  register('/link/disabled', ['GET'], async (req, res) => {
+    sendJson(res, 200, { disabled: readDisabled(config) })
   })
 
   // ---- 读：单技能正文 ----
@@ -484,6 +582,20 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
       logger.warn?.('[dsh-skill-harbor] settings write failed', error)
       sendJson(res, 500, { error: 'write-failed', message: String(error?.message ?? error) })
     }
+  })
+
+  // ---- 诊断：client 半上报（排查设置卡不出现）----
+  // client 拿不到 slots / 注册成功 / 注册失败都在这里落一行 JSONL。
+  // 宿主只在崩溃时抓 renderer console，正常运行时这是唯一可查通道。
+  // 同一路径只能注册一次（宿主按绝对路径去重），方法在这里分派。
+  register('/diag', ['GET', 'POST'], async (req, res, body, method) => {
+    if (method === 'GET') {
+      sendJson(res, 200, { file: diagFile(config) })
+      return
+    }
+    const record = body !== null && typeof body === 'object' ? body : {}
+    appendDiag(config, record)
+    sendJson(res, 200, { ok: true })
   })
 
   // ---- 规则包：导出 ----
