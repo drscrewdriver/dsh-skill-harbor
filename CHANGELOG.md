@@ -1,4 +1,30 @@
 # Changelog
+## 0.6.1-rc.9 — 2026-12-04 · **链接技能删除 + 设置侧栏独立节**
+
+**① 链接技能支持删除（R1）**
+- linked 条目此前只有「禁用/恢复链接」（改名 `.disabled`）；本版补「删除」：只摘链接入口，
+  **绝不碰目标目录**（如 `C:\Program Files\Citro Labs\ego lite`，F7 实测：非递归删 junction 不穿透）。
+- host：`buildSnapshot` 新增 `linkedAllowlist`（仅供摘链接动作，不进内容写路由）；
+  新路由 `POST /delete-link`（三重闸：linked 快照 → linkedAllowlist → `isLinkPath` 现场复检
+  → `removeLink` 非递归摘除）；新增 `clearDisabled`，删除后清 tombstone 防巡检误判。
+- client：`api.deleteLink`；面板 linked 分支增「删除链接」按钮 + 二次确认（10 语
+  `actionDeleteLink` / `linkDeleteConfirm`，法语避撇号）。观测层 linked 内容不可写约束不变
+  （`isWritable` 仍只认 editable）。
+- 测试：新增 `tests/link-delete.test.mjs` 6 项（目标完好 / 真目录拒绝 / tombstone 清理 /
+  404 / 400 / allowlist 互斥）；`tests/client-bundle.test.mjs` 三槽契约同步。
+
+**② 设置侧栏独立节（R2，照 dsh-browser-cdp）**
+- `mount.js` 新增 `HarborSettingsSection`（与 HarborPanel 同构，**必挂 ref** —— rc.6 教训）
+  与 `HarborSettingsIcon`（`props.size` 内联 SVG，罗盘指针）。
+- `client.js` apply 期成对注册 `settings.section` + `settings.section.icon`（id=包名，
+  order=240，错开 browser-cdp 的 210）；上报走回调内（`settings-section:registered/mounted`）。
+- 全量测试 187 项绿。
+
+**③ dsh-plugin-dev skill 沉淀（R3）**
+- 新分片 `references/slot-mount-and-debug-traps.md`（F2 ref 漏挂 / F4 console 不落盘 /
+  F5 根路径缺默认 + rank 兜底 / F6 junction 判定 / F7 删链接安全 / F8 改名挡不住 frontmatter）；
+  SKILL.md §7 追加 5 条禁则并登记索引。
+
 ## 0.6.1-rc.8 — 2026-12-04 · **设置面修复 + 用户技能扫描 + 链接技能反篡改禁用**
 
 rc.1 修好 provider 之后，真机暴露了三层问题，本版一并收口。
