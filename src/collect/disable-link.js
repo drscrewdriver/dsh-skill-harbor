@@ -150,6 +150,22 @@ export function removeLink(path) {
 }
 
 /**
+ * 清掉一个 tombstone（删链接专用）。
+ *
+ * 链接本体被摘掉后，禁用登记失去载体；若留着，巡检/面板会把
+ * 「已被用户删除」的条目当禁用态误判。见 findings 风险4。
+ *
+ * @returns {boolean} 是否真的删掉了记录
+ */
+export function clearDisabled(config, name) {
+  const table = readDisabled(config)
+  if (table[name] === undefined) return false
+  delete table[name]
+  writeDisabled(config, table)
+  return true
+}
+
+/**
  * 对一个根做「重建即清理」巡检。
  *
  * 规则：tombstone 里登记过 `<name>`，而现场又出现了 `<name>`（外部重建的链接），

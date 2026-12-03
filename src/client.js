@@ -13,7 +13,8 @@
 import { React } from './client/react.js'
 import { createPanel } from './client/panel.js'
 import { LOCALES, LOCALE_IDS } from './client/locales.js'
-import { HarborPanel } from './client/mount.js'
+import { HarborPanel, HarborSettingsSection, HarborSettingsIcon } from './client/mount.js'
+import { detectLang } from './client/lang.js'
 import { report } from './client/diag.js'
 
 const id = 'dsh-skill-harbor'
@@ -21,12 +22,16 @@ const id = 'dsh-skill-harbor'
 const inject = ['slots']
 
 /**
- * 把面板挂到插件详情页的配置区。
+ * 把面板挂到插件详情页的配置区 + 设置侧栏独立节。
  *
  * `plugins.bundle.config` 是 keyed 槽，key = **包名**：
  * `PluginManagerPage.tsx` 用 `pkg.name` 派发，写别的 key 永远不渲染。
  * 该区只在宿主 `configForms.describe()` 认到这个 entry 时出现 —— 前提是
  * host 半导出了 schemastery `Config`（见 src/index.js）。
+ *
+ * 设置侧栏独立节（R2，照 dsh-browser-cdp）：`settings.section`（内容）+
+ * `settings.section.icon`（导航图标）**成对**注册；id 用包名，order=240
+ * （browser-cdp 用 210，错开避免冲突）。
  */
 function apply(ctx) {
   const slots = ctx?.slots ?? ctx?.get?.('slots')
@@ -35,6 +40,7 @@ function apply(ctx) {
     report('apply:no-slots', { hasSlots: false, inject: ctx?.fiber?.inject })
     return
   }
+  const disposers = []
   try {
     report('apply:registering', { hasSlots: true, inject: ctx?.fiber?.inject })
     // `slots.inject(name, fn)` = 等 owner 出现才执行 fn。
@@ -70,8 +76,52 @@ function apply(ctx) {
         throw error
       }
     })
+    disposers.push(dispose)
     report('apply:injected', { hasSlots: true })
-    return dispose
+
+    // ---- R2：设置侧栏独立节（两槽成对，上报必须在回调内 —— F4）----
+    const sectionLabel = () => (LOCALES[detectLang()] ?? LOCALES.zh).panelTitle
+    try {
+      const disposeSection = slots.inject('settings.section', () => {
+        const reg = slots.register(
+          {
+            name: 'settings.section',
+            id,
+            order: 240,
+            label: sectionLabel,
+            inject: () => ({}),
+          },
+          () => React.createElement(HarborSettingsSection),
+        )
+        report('settings-section:registered', { hasSlots: true, extra: { id, order: 240 } })
+        return reg
+      }, 'dsh-skill-harbor: own settings section')
+      if (typeof disposeSection === 'function') disposers.push(disposeSection)
+
+      const disposeIcon = slots.inject('settings.section.icon', () => {
+        const reg = slots.register(
+          { name: 'settings.section.icon', id, order: 240, inject: () => ({}) },
+          HarborSettingsIcon,
+        )
+        report('settings-section-icon:registered', { hasSlots: true, extra: { id } })
+        return reg
+      }, 'dsh-skill-harbor: settings section icon')
+      if (typeof disposeIcon === 'function') disposers.push(disposeIcon)
+      report('settings-section:injected', { hasSlots: true })
+    } catch (error) {
+      // 设置节注册失败不能拖垂插件详情页配置区（主面已注册完）
+      report('settings-section:register-failed', { hasSlots: true, error: String(error?.message ?? error) })
+    }
+
+    return () => {
+      for (const disposeOne of disposers) {
+        try {
+          disposeOne()
+        } catch {
+          /* ignore */
+        }
+      }
+    }
   } catch (error) {
     console.error('[dsh-skill-harbor] client apply: slot registration failed', error)
     report('apply:register-failed', { hasSlots: true, error: String(error?.message ?? error) })

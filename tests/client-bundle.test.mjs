@@ -86,7 +86,7 @@ test('factory 产出的 module 导出 apply 与 inject（inject 含 slots）', (
   assert.equal(typeof module.createPanel, 'function', 'createPanel 保留为对外 helper')
 })
 
-test('apply 期顶层把面板注册到 plugins.bundle.config，key = 包名', () => {
+test('apply 期顶层把面板注册到 plugins.bundle.config，key = 包名（R2 后额外成对注册设置节两槽）', () => {
   const { module } = loadBundle()
   const injected = []
   const registered = []
@@ -97,12 +97,20 @@ test('apply 期顶层把面板注册到 plugins.bundle.config，key = 包名', (
 
   module.apply({ slots })
 
-  assert.deepEqual(injected, ['plugins.bundle.config'], '注册必须在 apply 期顶层，关进 inject 回调 = 失活')
-  assert.equal(registered.length, 1)
+  assert.deepEqual(injected, ['plugins.bundle.config', 'settings.section', 'settings.section.icon'],
+    '注册必须在 apply 期顶层，关进 inject 回调 = 失活；R2 设置节与图标成对')
+  assert.equal(registered.length, 3)
   assert.equal(registered[0].options.name, 'plugins.bundle.config')
   assert.equal(registered[0].options.key, PKG.name,
     '宿主用 pkg.name 派发该 keyed 槽，写别的 key 永远不渲染')
   assert.equal(typeof registered[0].component, 'function', '槽 render 必须返回 ReactNode，故必须是组件')
+  // 设置节两槽（照 browser-cdp）：id = 包名，order 固定，section 带 label
+  assert.equal(registered[1].options.name, 'settings.section')
+  assert.equal(registered[1].options.id, PKG.name)
+  assert.equal(registered[1].options.order, 240)
+  assert.equal(typeof registered[1].options.label, 'function')
+  assert.equal(registered[2].options.name, 'settings.section.icon')
+  assert.equal(registered[2].options.id, PKG.name)
 })
 
 test('apply 兼容 ctx.get("slots")，且 slots 缺席时安静返回', () => {
@@ -111,7 +119,7 @@ test('apply 兼容 ctx.get("slots")，且 slots 缺席时安静返回', () => {
   const slots = { inject: (n, f) => f(), register: (o) => { registered.push(o); return () => {} } }
 
   module.apply({ get: (key) => (key === 'slots' ? slots : undefined) })
-  assert.equal(registered.length, 1, 'ctx.get("slots") 是另一条取用路径')
+  assert.equal(registered.length, 3, 'ctx.get("slots") 是另一条取用路径（config + 设置节两槽）')
 
   assert.doesNotThrow(() => module.apply({}))
   assert.doesNotThrow(() => module.apply(undefined))
@@ -251,7 +259,7 @@ test('HarborPanel 必须把 ref 挂到返回的容器上（否则 panel 永不�
   })()
 
   let component = null
-  const slots = { inject: (n, f) => f(), register: (o, c) => { component = c; return {} }, entries: () => [] }
+  const slots = { inject: (n, f) => f(), register: (o, c) => { if (component === null) component = c; return {} }, entries: () => [] }
   mod.apply({ slots })
   assert.equal(typeof component, 'function', 'apply 必须注册一个组件')
 

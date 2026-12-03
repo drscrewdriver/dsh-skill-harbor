@@ -385,10 +385,25 @@ export function createPanel(options = {}) {
   }
 
   function buildActions(skill) {
-    // 链接态：只提供「禁用/恢复链接」。绝不提供内容写入 —— 目标是第三方产物。
+    // 链接态：只提供「禁用/恢复链接」+「删除链接」。绝不提供内容写入 —— 目标是第三方产物。
     if (skill.fileState === 'linked') {
       if (skill.canDisable !== true) return el('span', {})
       const disabled = skill.disabledByName === true
+      const deleteBtn = el('button', {
+        className: 'dshh-btn',
+        text: t.actionDeleteLink,
+        onClick: async () => {
+          // 确认文案必须强调「只删链接，不删目标」（R1 语义约束）
+          if (!window.confirm(t.linkDeleteConfirm)) return
+          try {
+            await api.deleteLink(skill.name)
+            await refresh()
+          } catch (error) {
+            state.error = error.message
+            render()
+          }
+        },
+      })
       return el('span', {}, [
         el('button', {
           className: 'dshh-btn',
@@ -405,6 +420,8 @@ export function createPanel(options = {}) {
             }
           },
         }),
+        document.createTextNode(' '),
+        deleteBtn,
         el('span', { className: 'dshh-shadow-tag', text: skill.linkTarget ? ` → ${skill.linkTarget}` : '' }),
       ])
     }

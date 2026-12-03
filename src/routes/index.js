@@ -7,6 +7,7 @@
  * - 面板席位在 Phase 2 是独立 api + 客户端渲染，不注册 settings tab
  */
 import { writeFileSync, renameSync, unlinkSync, existsSync } from 'node:fs'
+import { basename } from 'node:path'
 
 import { ROUTE_PREFIX, guarded, sendJson } from './guard.js'
 import { buildSnapshot, readSkillBody } from './store.js'
@@ -22,7 +23,7 @@ import { makeSource, isCommitSha, checkUpdate, applySync } from '../market/sourc
 import { readSources, saveSource } from '../market/store.js'
 import { readSettings, writeSettings } from '../settings.js'
 import { exportRulePack, importRulePack } from '../audit/ruleset.js'
-import { disableLink, enableLink, sweepRebuiltLinks, readDisabled, isLinkPath } from '../collect/disable-link.js'
+import { disableLink, enableLink, sweepRebuiltLinks, readDisabled, isLinkPath, removeLink, clearDisabled } from '../collect/disable-link.js'
 import { appendDiag, diagFile } from './diag.js'
 
 function listSources(config) {
@@ -269,6 +270,52 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
     }
     invalidate()
     sendJson(res, 200, { ok: true, name, restored: outcome.restored })
+  })
+
+  // ---- 写：删除链接式技能（R1，用户 2026-12-04）----
+  // 与 /link/disable 的语义区别：禁用 = 改名保留、可恢复；
+  // 删除 = 把链接入口整个摘掉。**目标目录绝不碰** —— removeLink 只做
+  // isSymbolicLink ? unlinkSync : 非递归 rmdirSync（F7 实测：删 junction
+  // 不穿透，目标 SKILL.md 完好）。
+  register('/delete-link', ['POST'], async (req, res, body) => {
+    const snap = await snapshot()
+    const name = body?.name
+    if (typeof name !== 'string' || name === '') {
+      sendJson(res, 400, { error: 'name-required' })
+      return
+    }
+
+    // 第一道闸：只接受本次扫描里真实存在的 linked 条目
+    const observation = snap.observations.find(
+      o => o.name === name && o.fileState === FILE_STATE.LINKED && typeof o.linkPath === 'string',
+    )
+    if (observation === undefined) {
+      sendJson(res, 404, { error: 'link-not-found' })
+      return
+    }
+    // 第二道闸：路径必须在 linkedAllowlist（快照是唯一可信来源）
+    if (!snap.linkedAllowlist.has(observation.linkPath)) {
+      sendJson(res, 403, { error: 'not-in-allowlist' })
+      return
+    }
+    // 删前现场复检（TOCTOU：扫描后可能被换成真目录）
+    if (!isLinkPath(observation.linkPath)) {
+      sendJson(res, 409, { error: 'not-a-link' })
+      return
+    }
+
+    const outcome = removeLink(observation.linkPath)
+    if (!outcome.ok) {
+      sendJson(res, outcome.reason === 'permission-denied' ? 403 : 409, { error: outcome.reason })
+      return
+    }
+    // 链接已摘 → tombstone 失去载体，清掉防巡检误判（风险4）。
+    // 键可能是 frontmatter 名或目录名（禁用改名后两者不同），两个都清。
+    clearDisabled(config, name)
+    const dirName = basename(observation.linkPath)
+    if (dirName !== name) clearDisabled(config, dirName)
+    invalidate()
+    sendJson(res, 200, { ok: true, name, linkPath: observation.linkPath, targetPreserved: true })
   })
 
   // ---- 读：当前禁用态清单 ----

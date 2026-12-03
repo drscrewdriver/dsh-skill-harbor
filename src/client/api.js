@@ -73,6 +73,8 @@ export const api = {
   disableLink: name => request('/link/disable', { method: 'POST', body: { name } }),
   enableLink: name => request('/link/enable', { method: 'POST', body: { name } }),
   listDisabled: () => request('/link/disabled'),
+  // 删除链接（R1）：整个摘掉链接入口，目标目录保持原样
+  deleteLink: name => request('/delete-link', { method: 'POST', body: { name } }),
 }
 
 /** 取某语言的字典，缺省回落 zh。 */

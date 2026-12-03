@@ -42,3 +42,66 @@ export function HarborPanel() {
   // （宿主 section[data-plugin-config] 存在但内容为空，表现为「设置面不存在」）。
   return React.createElement('div', { className: 'dshh-mount', ref: host })
 }
+
+/**
+ * 设置侧栏独立节（R2，照 dsh-browser-cdp 的 settings.section 写法）。
+ *
+ * 与 HarborPanel 同构：内嵌同一份 createPanel() 裸 DOM 面板。
+ * 两处同时挂载会有两份 refresh() 轮询 —— injectStyles 按 CSS_ID 幂等，安全；
+ * destroy 由 useEffect cleanup 保证（findings 风险1）。
+ * ⚠️ 同样必须挂 ref（rc.6 事故：slot 注册成功 ≠ 面板渲染成功）。
+ */
+export function HarborSettingsSection() {
+  const host = React.useRef(null)
+
+  React.useEffect(() => {
+    const node = host.current
+    if (node === null || node === undefined) {
+      report('settings-section:no-node', { error: 'useRef 未挂到返回元素上' })
+      return undefined
+    }
+    try {
+      const panel = createPanel({ lang: detectLang() })
+      node.append(panel.node)
+      report('settings-section:mounted', { extra: { children: node.childElementCount ?? 1 } })
+      return () => {
+        try {
+          panel.destroy()
+        } finally {
+          node.replaceChildren()
+        }
+      }
+    } catch (error) {
+      report('settings-section:error', { error: String(error?.stack ?? error?.message ?? error).slice(0, 400) })
+      return undefined
+    }
+  }, [])
+
+  return React.createElement('div', { className: 'dshh-mount dshh-settings-mount', ref: host })
+}
+
+/**
+ * 设置节导航图标（settings.section.icon 槽）。
+ * 组件签名照 browser-cdp：props.size（数字，缺省 16），返回内联 SVG 的 span。
+ * 图形：罗盘指针（港湾/定向语义），fill 随 currentColor 自适应主题。
+ */
+export function HarborSettingsIcon(props) {
+  const size = typeof props?.size === 'number' && props.size > 0 ? props.size : 16
+  return React.createElement('span', {
+    style: 'display:inline-flex;align-items:center;justify-content:center;line-height:0',
+  }, [
+    React.createElement('svg', {
+      key: 'svg',
+      viewBox: '0 0 24 24',
+      width: size,
+      height: size,
+      'aria-hidden': 'true',
+    }, [
+      React.createElement('path', {
+        key: 'p',
+        fill: 'currentColor',
+        d: 'M12 2a10 10 0 100 20 10 10 0 000-20zm0 2a8 8 0 110 16 8 8 0 010-16zm3.5 4.5l-6.2 2.8a1 1 0 00-.5.5l-2.8 6.2 6.2-2.8a1 1 0 00.5-.5l2.8-6.2zM12 13a1 1 0 110-2 1 1 0 010 2z',
+      }),
+    ]),
+  ])
+}

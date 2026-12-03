@@ -23,10 +23,15 @@ export function buildSnapshot(config, registrySummaries = []) {
   const observations = applyShadowing(observeSkills({ roots, registrySummaries }))
 
   // allowlist：只有 editable 条目才算可写
+  // linkedAllowlist：linked 条目的链接路径 —— **仅供「摘链接」动作**，
+  // 绝不进内容写路由（目标在别处，跟随写入 = 篡改第三方安装产物，R1 约束）。
   const allowlist = new Set()
+  const linkedAllowlist = new Set()
   for (const observation of observations) {
     if (observation.fileState === FILE_STATE.EDITABLE && typeof observation.path === 'string') {
       allowlist.add(observation.path)
+    } else if (observation.fileState === FILE_STATE.LINKED && typeof observation.linkPath === 'string') {
+      linkedAllowlist.add(observation.linkPath)
     }
   }
 
@@ -35,6 +40,7 @@ export function buildSnapshot(config, registrySummaries = []) {
     roots,
     observations,
     allowlist,
+    linkedAllowlist,
     // 面板要看的派生视图
     duplicates: findDuplicates(observations),
   }
