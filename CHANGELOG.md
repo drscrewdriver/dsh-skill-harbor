@@ -1,4 +1,17 @@
 # Changelog
+## 0.7.0 — 2026-12-05 · **「拖入地址 → 链接 / 复制」主线晋级（稳定）**
+
+> 由 0.7.0-rc.0→rc.4 逐级收敛，lib/ 与 rc.4（commit f61dd4e）逐文件一致（版本号归一后比）。
+
+**主线能力（详条目见各 rc 段）**
+- 禁用语义修正：入口 move 进 `<root>/.disabled/` 第二层（宿主 discoverRoot 只扫层 1，真禁用）；四键重建即清理 + 旧改名条目/disabled.json 迁移；copy 态纳入禁用（rc.0）。
+- 链接创建库 + `/link/create`：junction/dir，目标零写入，创建侧同闸（rc.1）。
+- `/drop/preview|apply|history`：A 本地目录 / B https URL，五闸 + in-flight 去重 + diag（rc.2）。
+- 面板拖入区：预览卡/审计档位/目标根/方式选择，10 语（rc.3）。
+- C/D 形态并入 copy：File 树 / zip 拖入；错误码与 /import 收口；修 `stripCommonPrefix` 单条目边界 bug（rc.4）。
+
+**测试**：187 → 224 全绿；check-release ①–⑤ 全过。真机 G1–G6 验收为发布后桌面端复验项（不阻塞晋级）。
+
 ## 0.7.0-rc.4 — 2026-12-05 · **C/D 形态并入 copy + 错误码收口（预发）**
 
 > 「拖入地址 → 链接 / 复制」计划 Phase 4。拖文件夹 / 拖 zip 也能装（只能复制，无本机路径可链）。
