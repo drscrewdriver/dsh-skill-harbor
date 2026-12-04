@@ -348,6 +348,48 @@ test('集成：禁用后 DELETE /link/disabled 永久清理，再 GET 为空', a
   }
 })
 
+test('集成：POST /link/create 建链 200 且 /list 出现 linked；目标不合法 400；未知 source 400', async () => {
+  const harness = makeHarness()
+  const base = await harness.listen()
+  try {
+    // 造一个不在任何根内的外部技能目录作为 link 目标
+    const ext = join(harness.projectRoot, 'elsewhere', 'ln-skill')
+    mkdirSync(ext, { recursive: true })
+    writeFileSync(join(ext, 'SKILL.md'), '---\nname: ln-skill\ndescription: d\n---\nbody\n', 'utf8')
+
+    const create = await fetch(`${base}${ROUTE_PREFIX}/link/create`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', [CSRF_HEADER]: '1' },
+      body: JSON.stringify({ target: ext, targetSource: 'project-dsh' }),
+    })
+    assert.equal(create.status, 200)
+    const cp = await create.json()
+    assert.equal(cp.ok, true)
+    assert.equal(cp.name, 'ln-skill')
+
+    const list = await (await fetch(`${base}${ROUTE_PREFIX}/list`)).json()
+    const linked = list.skills.find(s => s.name === 'ln-skill')
+    assert.ok(linked !== undefined, '新建链接应出现在列表')
+    assert.equal(linked.fileState, 'linked')
+
+    const badTarget = await fetch(`${base}${ROUTE_PREFIX}/link/create`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', [CSRF_HEADER]: '1' },
+      body: JSON.stringify({ target: join(harness.projectRoot, 'no-such-dir'), targetSource: 'project-dsh' }),
+    })
+    assert.equal(badTarget.status, 400)
+
+    const badSource = await fetch(`${base}${ROUTE_PREFIX}/link/create`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', [CSRF_HEADER]: '1' },
+      body: JSON.stringify({ target: ext, targetSource: 'no-such-source' }),
+    })
+    assert.equal(badSource.status, 400)
+  } finally {
+    await harness.close()
+  }
+})
+
 test('集成：未知路径 404（不会误命中其它路由）', async () => {
   const harness = makeHarness()
   const base = await harness.listen()

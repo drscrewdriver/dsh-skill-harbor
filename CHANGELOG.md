@@ -1,4 +1,29 @@
 # Changelog
+## 0.7.0-rc.1 — 2026-12-05 · **链接创建库 + `/link/create`（预发）**
+
+> 「拖入地址 → 链接 / 复制」计划 Phase 2 前半。rc.0 修好了禁用的「消」，本版补齐「建」；
+> 链接创建是 delete-link 的对偶，目标目录零写入铁律一致。本版仅 API 面（curl 可验），无面板 UI。
+
+**新增**
+- `src/collect/link-create.js`：`validateLinkTarget({target,roots})`（必须存在且含 `SKILL.md`、非磁盘根、
+  不落在任一根内部/祖先 `isInsideAnyRoot`）、`createLink({target,linkPath,roots})`（Windows `junction` /
+  POSIX `dir`；同名已存→`name-conflict`；建后 `isLinkPath` 自检失败即回滚删半成品）、`assertLinkNotDisabled`。
+- `src/collect/local-dir.js`：`collectDirectory(dir,limits)` 递归收集，**跳符号链接/隐藏/`node_modules`**，
+  套与 ZIP 同源的 `IMPORT_LIMITS`（条目/单文件/总量），产出与 `extractTextFiles` 同形的 `{name,content}[]`。
+- `src/market/install.js`：抽 `skillsFromFiles(files)`（归档与目录共用分组），新增 `skillsFromDirectory(dir)`；
+  `parseSkillsFromArchive` 改为复用 `skillsFromFiles`（行为不变）。
+- 路由 `POST /link/create`（body `{target, targetSource?, name?}`）：目标/名称/创建侧三重闸后建链；
+  名称走 `candidates.js` 的 `isValidSkillName` kebab 口径；命中 rc.0 禁用库四键 → `409 name-disabled`；
+  只读根（`bundled`）→ `403 read-only-root`。
+
+**验证**
+- 新增 `tests/link-create.test.mjs`（9 例：B1 建链/B2 对称摘除/B3 无 SKILL.md 拒/B4 根内拒/B5 同名拒/
+  磁盘根拒/collectDirectory 递归与上限/skillsFromDirectory 同形）；`integration-http.test.mjs` 新增
+  `/link/create` 建链 200 + 非法目标/未知 source 400。
+- 测试 197 → **207 全绿**；`npm run build` 后 lib/ 30 文件，client 内联 94223 B。
+
+**未覆盖**：面板入口在 rc.2/rc.3（drop API/UI）才接。
+
 ## 0.7.0-rc.0 — 2026-12-05 · **禁用语义修正（预发）：改名禁用 → 就地隔离 `.disabled/`**
 
 > 0.7.0 线首版，属「拖入地址 → 链接 / 复制」计划（`.agents/plans/skill-harbor-drop-address-link-copy`）

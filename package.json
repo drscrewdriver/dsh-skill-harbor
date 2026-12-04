@@ -1,6 +1,6 @@
 {
   "name": "dsh-skill-harbor",
-  "version": "0.7.0-rc.0",
+  "version": "0.7.0-rc.1",
   "description": "DSH 技能港湾：技能发现、遮蔽判定、审计与市场管理插件（基础骨架）",
   "type": "module",
   "license": "MIT",

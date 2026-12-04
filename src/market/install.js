@@ -11,15 +11,20 @@ import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { basename, dirname, join, posix } from 'node:path'
 
 import { extractTextFiles, stripCommonPrefix, IMPORT_LIMITS, ZipError } from './zip.js'
+import { collectDirectory } from '../collect/local-dir.js'
 import { auditSkillText } from '../audit/rules.js'
 import { safePath, MAX_SEGMENTS } from '../routes/safe-path.js'
 import { rankOf } from '../collect/ranks.js'
 
-/** 从一个 zip 里抽出所有技能（每个含 SKILL.md 的目录是一个技能）。 */
-export function parseSkillsFromArchive(buffer) {
-  const { files, skippedSymlinks, totalBytes } = extractTextFiles(buffer, IMPORT_LIMITS)
-
-  const stripped = stripCommonPrefix(files.map(f => f.name))
+/**
+ * 从一组 `{ name(相对路径), content }` 造出技能数组（每个含 SKILL.md 的目录一个技能）。
+ * 归档与本地目录两条通路共用这里，保证拒收/分组口径一致。
+ * @param {Array<{name:string,content:string}>} files
+ * @param {{strip?:boolean}} [opts] strip=true 时先削公共前缀（ZIP 顶层夹）
+ */
+export function skillsFromFiles(files, opts = {}) {
+  const { strip = true } = opts
+  const stripped = strip ? stripCommonPrefix(files.map(f => f.name)) : files.map(f => f.name)
   const byDir = new Map()
 
   for (let i = 0; i < files.length; i += 1) {
@@ -37,10 +42,25 @@ export function parseSkillsFromArchive(buffer) {
   }
 
   if (byDir.size === 0) {
-    throw new ZipError('no-skills', '归档里没有找到含 SKILL.md 的技能')
+    throw new ZipError('no-skills', '没有找到含 SKILL.md 的技能')
   }
 
-  return { skills: [...byDir.values()], skippedSymlinks, totalBytes }
+  return [...byDir.values()]
+}
+
+/** 从一个 zip 里抽出所有技能（每个含 SKILL.md 的目录是一个技能）。 */
+export function parseSkillsFromArchive(buffer) {
+  const { files, skippedSymlinks, totalBytes } = extractTextFiles(buffer, IMPORT_LIMITS)
+  return { skills: skillsFromFiles(files), skippedSymlinks, totalBytes }
+}
+
+/**
+ * 从本地目录抽出技能（A 形态，不经 zip）：collectDirectory 收集 → 同一套分组。
+ * 供后续 `/drop/apply` copy 模式与本地目录导入复用审计/落点/写盘链路。
+ */
+export function skillsFromDirectory(dir, limits = IMPORT_LIMITS) {
+  const { files, skippedSymlinks, totalBytes } = collectDirectory(dir, limits)
+  return { skills: skillsFromFiles(files, { strip: false }), skippedSymlinks, totalBytes }
 }
 
 /**
