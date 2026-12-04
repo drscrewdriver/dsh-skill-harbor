@@ -1,4 +1,26 @@
 # Changelog
+## 0.7.0-rc.2 — 2026-12-05 · **drop 解析/落盘 API（预发）**
+
+> 「拖入地址 → 链接 / 复制」计划 Phase 2 后半。本版是 host 侧 `/drop/*`（curl 可验），面板入口在 rc.3。
+
+**新增**
+- `src/routes/drop.js`（handler 工厂，复用 routes 的快照缓存/失效钩子）：
+  - `GET /drop/preview`：只解析 + 审计 + 落点判定，**不落盘**；回 kind/modes/skills/audit/placement/warnings。
+  - `POST /drop/apply`：两段式第二段，`mode:'link'|'copy'`；写盘前过五闸；写后 `invalidate()`。
+  - `GET /drop/history`：从 `diag.jsonl` 读最近 drop-* 记行。
+- 来源 classify：`http:`/`file:` 直拒；`https:` 过 `isAllowedUrl`（非白名单 host → 400）；其他当本地路径。
+- 本地目录 copy：`collectDirectory` → `skillsFromFiles` → 逐技能名称闸/禁用同闸/`decidePlacement`/审计/`installSkill`；
+  link：复用 rc.1 的 `validateLinkTarget`+`createLink`。远程 URL copy：`fetchArchive` 下载后走同一套（审计仍在写前）。
+- 并发：模块级 `Map<src\u0000mode\u0000targetSource, Promise>` in-flight 去重；错误码对齐 `/import`（400/403/409/413/422）。
+
+**验证**
+- 新增 `tests/drop-preview.test.mjs`（4 例：C2 kind/modes、C3 http/file/非白名单拒、缺 src 400、本地只读）；
+  `tests/drop-apply.test.mjs`（6 例：A copy/link 落盘、C5 审计 fail 不写盘、创建侧同闸 name-disabled、
+  C8 并发只一个目录、未知 source/scheme 400）。
+- 测试 207 → **217 全绿**；`npm run build` 后 lib/ 31 文件，client 内联 94223 B（本版无新 client 模块）。
+
+**未覆盖**：C/D（浏览器 File 树 / 单 zip）并入在 rc.4；面板 drop zone 在 rc.3。
+
 ## 0.7.0-rc.1 — 2026-12-05 · **链接创建库 + `/link/create`（预发）**
 
 > 「拖入地址 → 链接 / 复制」计划 Phase 2 前半。rc.0 修好了禁用的「消」，本版补齐「建」；
