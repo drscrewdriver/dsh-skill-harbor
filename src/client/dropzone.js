@@ -6,8 +6,9 @@
  * （api / 字典 t / refresh / roots）由 panel.js 以参数注入。
  *
  * 事件按 paste-dock 组教训走**捕获阶段** + preventDefault/stopImmediatePropagation，
- * 避免被别的 drop 插件抢事件。A/B 文本源（本地路径 / https URL）在此落地；
- * C/D（浏览器 File 树 / zip）在 rc.4 并入 copy（本模块已预留 files 分支）。
+ * 避免被别的 drop 插件抢事件。A/B 文本源（本地路径 / https URL）在 rc.3 落地；
+ * C/D（浏览器 File 树 / zip）rc.4 并入 copy：树在客户端读成 {name,content}[]
+ * 或 zip base64，走 POST /drop/preview + /drop/apply（服务端强制 copy）。
  */
 const txt = (s) => String(s == null ? '' : s)
 
@@ -24,12 +25,43 @@ function mk(tag, props = {}, children = []) {
   return node
 }
 
+const readEntries = (reader) => new Promise((resolveP, rejectP) => reader.readEntries(resolveP, rejectP))
+const readText = (file) => new Promise((resolveP, rejectP) => {
+  const r = new FileReader()
+  r.onload = () => resolveP(String(r.result ?? ''))
+  r.onerror = () => rejectP(r.error ?? new Error('read-failed'))
+  r.readAsText(file)
+})
+const readBase64 = (file) => new Promise((resolveP, rejectP) => {
+  const r = new FileReader()
+  r.onload = () => resolveP(String(r.result ?? '').split(',')[1] ?? '')
+  r.onerror = () => rejectP(r.error ?? new Error('read-failed'))
+  r.readAsDataURL(file)
+})
+
+/** 递归展开 webkitGetAsEntry 树 → [{name(正斜杠相对路径), content}]；跳过隐藏目录。 */
+async function walkEntry(entry, prefix, out) {
+  if (entry.isDirectory) {
+    const reader = entry.createReader()
+    for (;;) {
+      const batch = await readEntries(reader)
+      if (batch.length === 0) break
+      for (const child of batch) {
+        if (child.name.startsWith('.')) continue
+        await walkEntry(child, `${prefix}${child.name}/`, out)
+      }
+    }
+    return
+  }
+  out.push({ name: `${prefix}${entry.name}`, content: await readText(entry.file()) })
+}
+
 /**
  * @param {{api:object, t:object, refresh:()=>Promise<void>, roots:Array<{source:string}>}} deps
  */
 export function createDropzone(deps) {
   const { api, t, refresh } = deps
-  const state = { src: '', preview: null, busy: false, error: null, targetSource: null, mode: null }
+  const state = { src: '', preview: null, busy: false, error: null, targetSource: null, mode: null, browser: null }
 
   const root = mk('div', { className: 'dshh-drop' })
   const title = mk('div', { className: 'dshh-drop-title', text: t.dropTitle })
@@ -122,11 +154,13 @@ export function createDropzone(deps) {
 
   async function doPreview() {
     const src = state.src || input.value
-    if (!src) { msg.textContent = t.dropNoPath; return }
+    if (!state.browser && !src) { msg.textContent = t.dropNoPath; return }
     state.busy = true
     msg.textContent = t.loading
     try {
-      state.preview = await api.dropPreview(src)
+      state.preview = state.browser
+        ? await api.dropPreviewPost(state.browser)
+        : await api.dropPreview(src)
       state.error = null
       renderPreview()
     } catch (error) {
@@ -141,7 +175,9 @@ export function createDropzone(deps) {
 
   async function doApply() {
     if (!state.preview) return
-    const body = { src: state.src || input.value, mode: state.mode, targetSource: rootSel.value || state.targetSource }
+    const body = state.browser
+      ? { ...state.browser, mode: 'copy', targetSource: rootSel.value || state.targetSource }
+      : { src: state.src || input.value, mode: state.mode, targetSource: rootSel.value || state.targetSource }
     if ((state.preview.skills ?? []).some(s => s.audit?.verdict === 'warn')) {
       if (!window.confirm(t.dropAuditFail)) return
       body.confirm = true
@@ -164,6 +200,7 @@ export function createDropzone(deps) {
   function reset() {
     state.preview = null
     state.src = ''
+    state.browser = null
     input.value = ''
     msg.textContent = ''
     renderPreview()
@@ -185,13 +222,48 @@ export function createDropzone(deps) {
     const text = e.dataTransfer?.getData?.('text/plain') || ''
     const files = e.dataTransfer?.files
     if (text) {
+      state.browser = null
       setSrc(text.trim())
       void doPreview()
       return
     }
-    if (files && files.length > 0) {
-      // rc.4 处理 File 树 / zip；本版先取首文件名给出提示
-      msg.textContent = t.dropNoPath
+    if (files && files.length > 0) void handleFiles(e.dataTransfer, files)
+  }
+
+  /** C/D：优先用 webkitGetAsEntry 拿目录树；zip 走 base64，其余整树读文本。 */
+  async function handleFiles(dt, files) {
+    state.busy = true
+    msg.textContent = t.loading
+    try {
+      const first = files[0]
+      const entry = typeof dt?.items?.[0]?.webkitGetAsEntry === 'function' ? dt.items[0].webkitGetAsEntry() : null
+      const lower = (first.name ?? '').toLowerCase()
+      if ((entry && entry.isFile) || (!entry && files.length === 1)) {
+        if (!lower.endsWith('.zip')) { msg.textContent = t.dropFileTooLarge; return }
+        const archive = await readBase64(first)
+        if (archive.length > 1_400_000) { msg.textContent = t.dropFileTooLarge; return }
+        state.browser = { archive }
+        setSrc(first.name)
+      } else if (entry && entry.isDirectory) {
+        const collected = []
+        await walkEntry(entry, `${entry.name}/`, collected)
+        if (collected.length === 0 || !collected.some(f => f.name.toLowerCase().endsWith('skill.md'))) {
+          msg.textContent = t.dropNoSkillMd
+          return
+        }
+        const total = collected.reduce((sum, f) => sum + f.content.length, 0)
+        if (collected.length > 512 || total > 900_000) { msg.textContent = t.dropFileTooLarge; return }
+        state.browser = { files: collected }
+        setSrc(entry.name)
+      } else {
+        msg.textContent = t.dropMultiRoot
+        return
+      }
+      await doPreview()
+    } catch (error) {
+      msg.textContent = String(error?.message ?? error)
+    } finally {
+      state.busy = false
     }
   }
 

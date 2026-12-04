@@ -79,6 +79,7 @@ export const api = {
   deleteLink: name => request('/delete-link', { method: 'POST', body: { name } }),
   // 拖入地址：预览（只读）/ 应用（落盘）/ 历史
   dropPreview: src => request(`/drop/preview?src=${encodeURIComponent(src)}`),
+  dropPreviewPost: payload => request('/drop/preview', { method: 'POST', body: payload }),
   dropApply: body => request('/drop/apply', { method: 'POST', body }),
   dropHistory: limit => request(`/drop/history?limit=${limit ?? 20}`),
 }

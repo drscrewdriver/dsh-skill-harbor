@@ -107,6 +107,9 @@ const zh = {
   dropAuditFail: '存在可疑项，确认仍要安装？',
   dropApplied: '已安装',
   dropNameConflict: '名称冲突或被遮蔽',
+  dropNoSkillMd: 'File 树里没有找到 SKILL.md',
+  dropMultiRoot: '请一次拖入单个文件夹或 zip',
+  dropFileTooLarge: '文件过大或类型不支持（仅 zip）',
 }
 
 const en = {
@@ -210,6 +213,9 @@ const en = {
   dropAuditFail: 'Suspicious items found; install anyway?',
   dropApplied: 'Installed',
   dropNameConflict: 'Name conflict or shadowed',
+  dropNoSkillMd: 'No SKILL.md found in the file tree',
+  dropMultiRoot: 'Drop a single folder or zip at a time',
+  dropFileTooLarge: 'File too large or unsupported type (zip only)',
 }
 
 const ja = {
@@ -313,6 +319,9 @@ const ja = {
   dropAuditFail: '怪しい項目があります。導入しますか？',
   dropApplied: '導入しました',
   dropNameConflict: '名前競合または隠蔽',
+  dropNoSkillMd: 'ファイルツリーに SKILL.md がありません',
+  dropMultiRoot: 'フォルダまたは zip は一度に 1 件でお願いします',
+  dropFileTooLarge: 'ファイルが大きすぎるか未対応です（zip のみ）',
 }
 
 const ko = {
@@ -416,6 +425,9 @@ const ko = {
   dropAuditFail: '의심 항목이 있습니다. 설치할까요?',
   dropApplied: '설치됨',
   dropNameConflict: '이름 충돌 또는 가려짐',
+  dropNoSkillMd: '파일 트리에 SKILL.md가 없습니다',
+  dropMultiRoot: '폴더 또는 zip은 한 번에 하나씩 넣어 주세요',
+  dropFileTooLarge: '파일이 너무 크거나 지원되지 않습니다(zip만)',
 }
 
 const fr = {
@@ -519,6 +531,9 @@ const fr = {
   dropAuditFail: 'Éléments suspects ; installer quand même ?',
   dropApplied: 'Installé',
   dropNameConflict: 'Conflit de nom ou masqué',
+  dropNoSkillMd: 'Aucun SKILL.md dans l’arborescence',
+  dropMultiRoot: 'Déposez un seul dossier ou zip à la fois',
+  dropFileTooLarge: 'Fichier trop volumineux ou non pris en charge (zip uniquement)',
 }
 
 const de = {
@@ -622,6 +637,9 @@ const de = {
   dropAuditFail: 'Verdächtige Einträge; trotzdem installieren?',
   dropApplied: 'Installiert',
   dropNameConflict: 'Namenskonflikt oder verdeckt',
+  dropNoSkillMd: 'Keine SKILL.md im Dateibaum gefunden',
+  dropMultiRoot: 'Bitte nur einen Ordner oder ein Zip gleichzeitig ablegen',
+  dropFileTooLarge: 'Datei zu groß oder Typ nicht unterstützt (nur Zip)',
 }
 
 const it = {
@@ -725,6 +743,9 @@ const it = {
   dropAuditFail: 'Elementi sospetti; installare comunque?',
   dropApplied: 'Installato',
   dropNameConflict: 'Conflitto di nome o oscurato',
+  dropNoSkillMd: 'Nessun SKILL.md nell’albero dei file',
+  dropMultiRoot: 'Trascina una sola cartella o zip alla volta',
+  dropFileTooLarge: 'File troppo grande o tipo non supportato (solo zip)',
 }
 
 const ru = {
@@ -828,6 +849,9 @@ const ru = {
   dropAuditFail: 'Есть подозрительные элементы; установить?',
   dropApplied: 'Установлено',
   dropNameConflict: 'Конфликт имён или перекрыто',
+  dropNoSkillMd: 'В дереве файлов нет SKILL.md',
+  dropMultiRoot: 'Перетаскивайте по одной папке или zip-архиву',
+  dropFileTooLarge: 'Файл слишком большой или тип не поддерживается (только zip)',
 }
 
 const es = {
@@ -931,6 +955,9 @@ const es = {
   dropAuditFail: 'Hay elementos sospechosos; ¿instalar de todos modos?',
   dropApplied: 'Instalado',
   dropNameConflict: 'Conflicto de nombre u ocultado',
+  dropNoSkillMd: 'No se encontró SKILL.md en el árbol de archivos',
+  dropMultiRoot: 'Suelta una sola carpeta o zip a la vez',
+  dropFileTooLarge: 'Archivo demasiado grande o tipo no admitido (solo zip)',
 }
 
 const pt = {
@@ -1034,6 +1061,9 @@ const pt = {
   dropAuditFail: 'Há itens suspeitos; instalar mesmo assim?',
   dropApplied: 'Instalado',
   dropNameConflict: 'Conflito de nome ou ocultada',
+  dropNoSkillMd: 'Nenhum SKILL.md na árvore de arquivos',
+  dropMultiRoot: 'Solte uma pasta ou zip por vez',
+  dropFileTooLarge: 'Arquivo grande demais ou tipo não suportado (somente zip)',
 }
 
 export const LOCALES = { zh, en, ja, ko, fr, de, it, ru, es, pt }

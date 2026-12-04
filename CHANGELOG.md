@@ -1,4 +1,18 @@
 # Changelog
+## 0.7.0-rc.4 — 2026-12-05 · **C/D 形态并入 copy + 错误码收口（预发）**
+
+> 「拖入地址 → 链接 / 复制」计划 Phase 4。拖文件夹 / 拖 zip 也能装（只能复制，无本机路径可链）。
+
+**新增**
+- `/drop/preview` 支持 POST：`{files}`（浏览器 File 树序列化产物）回 local-dir 预览；`{archive}`（zip base64）回 archive 预览；两者 modes 恒为 `['copy']`。
+- `/drop/apply` 接受 `files` / `archive`（无视 body.mode，强制 copy）；路径段含 `..`/反斜杠 → 400 `invalid-path`；非法 base64 → 400 `invalid-base64`；超限 → 413（entries/total 同 `IMPORT_LIMITS` 口径）；in-flight 去重用源指纹哈希，不拼大 body。
+- 客户端 `dropzone.js`：`webkitGetAsEntry` 递归展开目录树（跳隐藏目录）→ `{name,content}[]`；zip 拖入 readAsDataURL 去前缀→ base64；客户端预检体积，超限行文提示；新增 3 键 × 10 语（`dropNoSkillMd/dropMultiRoot/dropFileTooLarge`）。
+
+**修复**
+- `stripCommonPrefix` 单条目边界 bug：`['x/SKILL.md']` 被削成 `'SKILL.md'` → 技能名变 `'.'`（影响 /import 同路径），现不削。
+
+**测试**：新增 `tests/drop-browser.test.mjs` 6 例（树落盘/无 SKILL.md/非法路径/zip 落盘/非法 base64+413/src-required 收口），218→224 全绿。
+
 ## 0.7.0-rc.3 — 2026-12-05 · **面板拖入区 UI（预发）**
 
 > 「拖入地址 → 链接 / 复制」计划 Phase 3。接 rc.2 的 `/drop/*`，把入口搬进面板。
