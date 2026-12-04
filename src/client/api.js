@@ -69,10 +69,12 @@ export const api = {
   remove: path => request('/delete', { method: 'POST', body: { path } }),
   importArchive: (archive, targetSource) =>
     request('/import', { method: 'POST', body: { archive, targetSource } }),
-  // 链接式技能：禁用/启用（禁用=改名，只动链接本身，不碰目标）
+  // 链接/复制态技能：禁用（rc.0 起 = 入口 move 进 `.disabled/`，只动入口不碰目标）/恢复
   disableLink: name => request('/link/disable', { method: 'POST', body: { name } }),
   enableLink: name => request('/link/enable', { method: 'POST', body: { name } }),
   listDisabled: () => request('/link/disabled'),
+  // 永久清理禁用库条目（链接只摘入口，真目录会删其内容）
+  clearDisabled: name => request('/link/disabled', { method: 'DELETE', body: { name } }),
   // 删除链接（R1）：整个摘掉链接入口，目标目录保持原样
   deleteLink: name => request('/delete-link', { method: 'POST', body: { name } }),
 }

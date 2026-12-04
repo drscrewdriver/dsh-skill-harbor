@@ -78,6 +78,14 @@ const zh = {
   errorMethod: '请求方法不被允许',
   errorPath: '路径不受信任',
   errorReadOnly: '该条目不可写',
+  disabledSection: '禁用库',
+  disabledUnknown: '来源未知',
+  disabledOrphan: '断链',
+  disabledModeLink: '链接',
+  disabledModeCopy: '复制',
+  actionRestore: '取消禁用',
+  actionClearDisabled: '清理入口',
+  clearDisabledConfirm: '永久删除禁用库里的这个条目？链接只摘入口不碰目标；复制目录会删除其内容。',
 }
 
 const en = {
@@ -152,6 +160,14 @@ const en = {
   errorMethod: 'Method not allowed',
   errorPath: 'Untrusted path',
   errorReadOnly: 'This entry is not writable',
+  disabledSection: 'Disabled',
+  disabledUnknown: 'Unknown source',
+  disabledOrphan: 'Broken link',
+  disabledModeLink: 'Link',
+  disabledModeCopy: 'Copy',
+  actionRestore: 'Restore',
+  actionClearDisabled: 'Purge entry',
+  clearDisabledConfirm: 'Permanently remove this entry from the disabled library? A link only detaches the entry; a copied directory has its contents deleted.',
 }
 
 const ja = {
@@ -226,6 +242,14 @@ const ja = {
   errorMethod: 'このメソッドは許可されていません',
   errorPath: '信頼されていないパスです',
   errorReadOnly: 'この項目は書き込みできません',
+  disabledSection: '無効化ライブラリ',
+  disabledUnknown: '由来不明',
+  disabledOrphan: 'リンク切れ',
+  disabledModeLink: 'リンク',
+  disabledModeCopy: 'コピー',
+  actionRestore: '復元',
+  actionClearDisabled: '項目を消去',
+  clearDisabledConfirm: '無効化ライブラリからこの項目を完全に削除しますか？リンクは項目の取り外しのみで参照先はそのまま、コピーしたディレクトリは内容が削除されます。',
 }
 
 const ko = {
@@ -300,6 +324,14 @@ const ko = {
   errorMethod: '허용되지 않은 메서드입니다',
   errorPath: '신뢰할 수 없는 경로입니다',
   errorReadOnly: '이 항목은 쓸 수 없습니다',
+  disabledSection: '비활성 저장소',
+  disabledUnknown: '출처 불명',
+  disabledOrphan: '끊긴 링크',
+  disabledModeLink: '링크',
+  disabledModeCopy: '복사',
+  actionRestore: '복원',
+  actionClearDisabled: '항목 삭제',
+  clearDisabledConfirm: '비활성 저장소에서 이 항목을 영구 삭제할까요? 링크는 항목만 제거하고 대상은 그대로이며, 복사한 디렉터리는 내용이 삭제됩니다.',
 }
 
 const fr = {
@@ -374,6 +406,14 @@ const fr = {
   errorMethod: 'Méthode non autorisée',
   errorPath: 'Chemin non fiable',
   errorReadOnly: 'Cette entrée n’est pas inscriptible',
+  disabledSection: 'Bibliothèque désactivée',
+  disabledUnknown: 'Origine inconnue',
+  disabledOrphan: 'Lien cassé',
+  disabledModeLink: 'Lien',
+  disabledModeCopy: 'Copie',
+  actionRestore: 'Réactiver',
+  actionClearDisabled: "Purger l'entrée",
+  clearDisabledConfirm: "Supprimer définitivement cette entrée de la bibliothèque désactivée ? Un lien ne fait que détacher l'entrée ; un répertoire copié voit son contenu supprimé.",
 }
 
 const de = {
@@ -448,6 +488,14 @@ const de = {
   errorMethod: 'Methode nicht erlaubt',
   errorPath: 'Nicht vertrauenswürdiger Pfad',
   errorReadOnly: 'Dieser Eintrag ist nicht beschreibbar',
+  disabledSection: 'Deaktivierte',
+  disabledUnknown: 'Unbekannte Quelle',
+  disabledOrphan: 'Defekter Link',
+  disabledModeLink: 'Verknüpfung',
+  disabledModeCopy: 'Kopie',
+  actionRestore: 'Wiederherstellen',
+  actionClearDisabled: 'Eintrag entfernen',
+  clearDisabledConfirm: 'Diesen Eintrag endgültig aus der deaktivierten Bibliothek entfernen? Eine Verknüpfung wird nur abgehängt; ein kopiertes Verzeichnis wird samt Inhalt gelöscht.',
 }
 
 const it = {
@@ -522,6 +570,14 @@ const it = {
   errorMethod: 'Metodo non consentito',
   errorPath: 'Percorso non attendibile',
   errorReadOnly: 'Questa voce non è scrivibile',
+  disabledSection: 'Archivio disabilitate',
+  disabledUnknown: 'Origine sconosciuta',
+  disabledOrphan: 'Collegamento rotto',
+  disabledModeLink: 'Collegamento',
+  disabledModeCopy: 'Copia',
+  actionRestore: 'Ripristina',
+  actionClearDisabled: 'Elimina voce',
+  clearDisabledConfirm: "Rimuovere definitivamente questa voce dall'archivio disabilitate? Un collegamento viene solo scollegato; una directory copiata viene eliminata col suo contenuto.",
 }
 
 const ru = {
@@ -596,6 +652,14 @@ const ru = {
   errorMethod: 'Метод не разрешён',
   errorPath: 'Недоверенный путь',
   errorReadOnly: 'Эта запись недоступна для записи',
+  disabledSection: 'Отключённые',
+  disabledUnknown: 'Неизвестный источник',
+  disabledOrphan: 'Потерянная ссылка',
+  disabledModeLink: 'Ссылка',
+  disabledModeCopy: 'Копия',
+  actionRestore: 'Восстановить',
+  actionClearDisabled: 'Удалить запись',
+  clearDisabledConfirm: 'Навсегда удалить эту запись из библиотеки отключённых? Ссылка лишь отвязывается, цель остаётся; скопированный каталог удаляется вместе с содержимым.',
 }
 
 const es = {
@@ -670,6 +734,14 @@ const es = {
   errorMethod: 'Método no permitido',
   errorPath: 'Ruta no confiable',
   errorReadOnly: 'Esta entrada no es escribible',
+  disabledSection: 'Biblioteca desactivada',
+  disabledUnknown: 'Origen desconocido',
+  disabledOrphan: 'Enlace roto',
+  disabledModeLink: 'Enlace',
+  disabledModeCopy: 'Copia',
+  actionRestore: 'Restaurar',
+  actionClearDisabled: 'Purgar entrada',
+  clearDisabledConfirm: '¿Eliminar permanentemente esta entrada de la biblioteca desactivada? Un enlace solo se desacopla; un directorio copiado se borra con su contenido.',
 }
 
 const pt = {
@@ -744,6 +816,14 @@ const pt = {
   errorMethod: 'Método não permitido',
   errorPath: 'Caminho não confiável',
   errorReadOnly: 'Esta entrada não é gravável',
+  disabledSection: 'Biblioteca desativada',
+  disabledUnknown: 'Origem desconhecida',
+  disabledOrphan: 'Link quebrado',
+  disabledModeLink: 'Link',
+  disabledModeCopy: 'Cópia',
+  actionRestore: 'Restaurar',
+  actionClearDisabled: 'Remover entrada',
+  clearDisabledConfirm: 'Remover permanentemente esta entrada da biblioteca desativada? Um link apenas desacopla a entrada; um diretório copiado é apagado com seu conteúdo.',
 }
 
 export const LOCALES = { zh, en, ja, ko, fr, de, it, ru, es, pt }

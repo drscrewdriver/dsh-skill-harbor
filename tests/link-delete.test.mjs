@@ -19,7 +19,8 @@ import { join } from 'node:path'
 import { buildSnapshot } from '../src/routes/store.js'
 import { registerRoutes, ROUTE_PREFIX } from '../src/routes/index.js'
 import { CSRF_HEADER } from '../src/routes/guard.js'
-import { removeLink, disableLink, readDisabled, clearDisabled } from '../src/collect/disable-link.js'
+import { removeLink, disableEntry } from '../src/collect/disable-link.js'
+import { listQuarantine } from '../src/collect/quarantine.js'
 import { FILE_STATE } from '../src/collect/observe.js'
 
 /** 造沙盒：agentsHome/skills/ 下有一个指向 target/ 的链接 `demo`。 */
@@ -175,25 +176,29 @@ test('POST /delete-link：未命中 linked 快照 → 404，缺 name → 400', a
   }
 })
 
-test('删除被禁用的链接（.disabled 载体）→ 链接与 tombstone 一起清掉（风险4）', async () => {
+test('禁用后入口 move 进 `.disabled/`，第一层不再扫到该 linked（与删除对称）', () => {
   const box = sandbox()
   try {
-    disableLink(box.config, box.root, 'demo')
-    const disabledPath = join(box.root, 'demo.disabled')
-    assert.equal(readDisabled(box.config).demo !== undefined, true, '先确认有 tombstone')
+    const out = disableEntry(box.config, box.root, 'demo', { name: 'demo' })
+    assert.equal(out.ok, true)
+    assert.ok(existsSync(join(box.root, '.disabled', 'demo')), '入口必须搬进禁用库')
+    assert.equal(existsSync(box.link), false, '第一层原位置已空')
+    assert.ok(existsSync(join(box.target, 'SKILL.md')), '目标零写入（反篡改底线）')
 
-    // 禁用后目录名变成 demo.disabled，frontmatter 仍报 demo
     const snap = buildSnapshot(box.config, [])
-    const observation = snap.observations.find(o => o.fileState === FILE_STATE.LINKED)
-    assert.ok(observation !== undefined, '.disabled 链接仍应被扫为 linked')
-    assert.equal(snap.linkedAllowlist.has(disabledPath), true)
+    assert.equal(
+      snap.observations.find(o => o.fileState === FILE_STATE.LINKED && o.name === 'demo'),
+      undefined,
+      '禁用后不应再扫到 linked demo（隔离库在第二层，host 与面板都看不见）',
+    )
+    assert.equal(snap.linkedAllowlist.has(join(box.root, '.disabled', 'demo')), false,
+      '.disabled 里的条目不进 linkedAllowlist')
 
-    const outcome = removeLink(disabledPath)
-    assert.equal(outcome.ok, true)
-    assert.equal(clearDisabled(box.config, observation.name), true, '按快照名清登记')
-    assert.equal(readDisabled(box.config).demo, undefined, 'tombstone 必须被清')
-    assert.ok(existsSync(join(box.target, 'SKILL.md')), '目标始终不动')
-    assert.deepEqual(readdirSync(box.root), [])
+    const q = listQuarantine(box.root)
+    assert.equal(q.length, 1, '禁用库应有 1 条')
+    assert.equal(q[0].mode, 'link', '链接态 mode 必须为 link')
+    assert.equal(typeof q[0].targetRealpath, 'string', '必须记录目标 realpath')
+    assert.equal(q[0].fingerprint !== null, true, '必须算出指纹')
   } finally {
     rmSync(box.base, { recursive: true, force: true })
   }

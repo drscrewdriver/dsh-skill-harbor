@@ -259,6 +259,95 @@ test('集成：/import 拒绝空归档且不写盘', async () => {
   }
 })
 
+test('集成：/link/disable 禁用 editable 入口→ .disabled/，/link/disabled 列出，/link/enable 恢复', async () => {
+  const harness = makeHarness()
+  const base = await harness.listen()
+  try {
+    const dis = await fetch(`${base}${ROUTE_PREFIX}/link/disable`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', [CSRF_HEADER]: '1' },
+      body: JSON.stringify({ name: 'demo' }),
+    })
+    assert.equal(dis.status, 200)
+    const dp = await dis.json()
+    assert.equal(dp.ok, true)
+    assert.ok(dp.movedTo.includes('.disabled'), '入口必须搬进 .disabled/')
+
+    const list = await (await fetch(`${base}${ROUTE_PREFIX}/list`)).json()
+    assert.equal(list.skills.find(s => s.name === 'demo'), undefined, '禁用后 /list 不再出现 demo')
+
+    const q = await (await fetch(`${base}${ROUTE_PREFIX}/link/disabled`)).json()
+    assert.ok(Array.isArray(q.disabled), '禁用清单是数组')
+    const entry = q.disabled.find(e => e.name === 'demo' || e.dirName === 'demo')
+    assert.ok(entry !== undefined, '禁用库应列出 demo')
+    assert.equal(entry.mode, 'copy')
+
+    const en = await fetch(`${base}${ROUTE_PREFIX}/link/enable`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', [CSRF_HEADER]: '1' },
+      body: JSON.stringify({ name: 'demo' }),
+    })
+    assert.equal(en.status, 200)
+    const list2 = await (await fetch(`${base}${ROUTE_PREFIX}/list`)).json()
+    assert.ok(list2.skills.find(s => s.name === 'demo'), '恢复后 demo 重新可见')
+  } finally {
+    await harness.close()
+  }
+})
+
+test('集成：/link/disable 未命中→ 404，缺 name → 400，缺 CSRF → 403', async () => {
+  const harness = makeHarness()
+  const base = await harness.listen()
+  try {
+    const ghost = await fetch(`${base}${ROUTE_PREFIX}/link/disable`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', [CSRF_HEADER]: '1' },
+      body: JSON.stringify({ name: 'no-such' }),
+    })
+    assert.equal(ghost.status, 404)
+
+    const noName = await fetch(`${base}${ROUTE_PREFIX}/link/disable`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', [CSRF_HEADER]: '1' },
+      body: JSON.stringify({}),
+    })
+    assert.equal(noName.status, 400)
+
+    const noCsrf = await fetch(`${base}${ROUTE_PREFIX}/link/disable`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'demo' }),
+    })
+    assert.equal(noCsrf.status, 403)
+    const payload = await noCsrf.json()
+    assert.equal(payload.error, 'missing-csrf-header')
+  } finally {
+    await harness.close()
+  }
+})
+
+test('集成：禁用后 DELETE /link/disabled 永久清理，再 GET 为空', async () => {
+  const harness = makeHarness()
+  const base = await harness.listen()
+  try {
+    await fetch(`${base}${ROUTE_PREFIX}/link/disable`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', [CSRF_HEADER]: '1' },
+      body: JSON.stringify({ name: 'demo' }),
+    })
+    const del = await fetch(`${base}${ROUTE_PREFIX}/link/disabled`, {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json', [CSRF_HEADER]: '1' },
+      body: JSON.stringify({ name: 'demo' }),
+    })
+    assert.equal(del.status, 200)
+    const q = await (await fetch(`${base}${ROUTE_PREFIX}/link/disabled`)).json()
+    assert.equal(q.disabled.find(e => e.dirName === 'demo'), undefined, '禁用库已清理')
+  } finally {
+    await harness.close()
+  }
+})
+
 test('集成：未知路径 404（不会误命中其它路由）', async () => {
   const harness = makeHarness()
   const base = await harness.listen()

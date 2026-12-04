@@ -262,7 +262,7 @@ export function createPanel(options = {}) {
   injectStyles()
 
   let tab = 'overview'
-  let state = { skills: [], duplicates: [], totals: {}, audit: null, budget: null, error: null }
+  let state = { skills: [], duplicates: [], totals: {}, disabled: [], audit: null, budget: null, error: null }
   let destroyed = false
 
   const root = el('div', { className: 'dshh-root' })
@@ -292,14 +292,80 @@ export function createPanel(options = {}) {
   }
 
   function renderOverview() {
-    if (state.skills.length === 0) {
+    const hasSkills = state.skills.length > 0
+    const hasDisabled = Array.isArray(state.disabled) && state.disabled.length > 0
+    if (!hasSkills && !hasDisabled) {
       return el('div', { className: 'dshh-empty', text: t.noSkills })
     }
 
     return el('div', {}, [
       // 同名冲突先给树状视图：谁的 rank 高、谁被压住
-      state.duplicates.length > 0 ? renderDuplicates() : el('span', {}),
-      renderTable(),
+      hasSkills && state.duplicates.length > 0 ? renderDuplicates() : el('span', {}),
+      hasSkills ? renderTable() : el('span', {}),
+      // 禁用库：入口搬进 .disabled/ 后不在上面的列表里，单独区块给出「取消禁用 / 清理入口」
+      renderDisabled(),
+    ])
+  }
+
+  /**
+   * 禁用库区块（rc.0）：列出各根 `.disabled/` 里的条目，给恢复（enable，move 回）与
+   * 清理（DELETE /link/disabled，永久删）。标 unknown-disabled（无 tombstone 迁移）与
+   * orphan（链接目标已失效）。
+   */
+  function renderDisabled() {
+    const list = state.disabled
+    if (!Array.isArray(list) || list.length === 0) return el('span', {})
+
+    const rows = list.map(entry => {
+      const label = entry.name || entry.dirName
+      const handle = entry.name || entry.dirName
+      const badges = []
+      if (entry.unknown === true) {
+        badges.push(el('span', { className: 'dshh-state', 'data-state': 'unknown', text: t.disabledUnknown }))
+      }
+      if (entry.mode === 'link' && !entry.targetRealpath) {
+        badges.push(el('span', { className: 'dshh-state', 'data-state': 'orphan', text: t.disabledOrphan }))
+      }
+      return el('tr', {}, [
+        el('td', { text: label }),
+        el('td', { text: entry.mode === 'link' ? t.disabledModeLink : t.disabledModeCopy }),
+        el('td', {}, badges.length > 0 ? badges : [el('span', { text: '—' })]),
+        el('td', {}, [
+          el('button', {
+            className: 'dshh-btn',
+            text: t.actionRestore,
+            onClick: async () => {
+              try {
+                await api.enableLink(handle)
+                await refresh()
+              } catch (error) {
+                state.error = error.message
+                render()
+              }
+            },
+          }),
+          document.createTextNode(' '),
+          el('button', {
+            className: 'dshh-btn',
+            text: t.actionClearDisabled,
+            onClick: async () => {
+              if (!window.confirm(t.clearDisabledConfirm)) return
+              try {
+                await api.clearDisabled(handle)
+                await refresh()
+              } catch (error) {
+                state.error = error.message
+                render()
+              }
+            },
+          }),
+        ]),
+      ])
+    })
+
+    return el('div', { className: 'dshh-dup-panel' }, [
+      el('div', { className: 'dshh-dup-heading', text: t.disabledSection }),
+      el('table', { className: 'dshh-table' }, [el('tbody', {}, rows)]),
     ])
   }
 
@@ -385,10 +451,10 @@ export function createPanel(options = {}) {
   }
 
   function buildActions(skill) {
-    // 链接态：只提供「禁用/恢复链接」+「删除链接」。绝不提供内容写入 —— 目标是第三方产物。
+    // 链接态：只提供「禁用」（move 进 .disabled/）+「删除链接」。绝不提供内容写入。
+    // 禁用后的条目从列表消失，改由「禁用库」区块承载恢复/清理。
     if (skill.fileState === 'linked') {
       if (skill.canDisable !== true) return el('span', {})
-      const disabled = skill.disabledByName === true
       const deleteBtn = el('button', {
         className: 'dshh-btn',
         text: t.actionDeleteLink,
@@ -407,12 +473,11 @@ export function createPanel(options = {}) {
       return el('span', {}, [
         el('button', {
           className: 'dshh-btn',
-          text: disabled ? t.actionEnableLink : t.actionDisableLink,
+          text: t.actionDisableLink,
           onClick: async () => {
-            if (!disabled && !window.confirm(t.linkDisableConfirm)) return
+            if (!window.confirm(t.linkDisableConfirm)) return
             try {
-              if (disabled) await api.enableLink(skill.name)
-              else await api.disableLink(skill.name)
+              await api.disableLink(skill.name)
               await refresh()
             } catch (error) {
               state.error = error.message
@@ -524,15 +589,11 @@ export function createPanel(options = {}) {
       if (tab === 'overview') {
         const [data, disabledInfo] = await Promise.all([
           api.list(),
-          // 禁用态是独立文件；取不到不影响列表（降级为空）
-          api.listDisabled().catch(() => ({ disabled: {} })),
+          // 禁用库是独立清单（数组）；取不到不影响列表（降级为空）
+          api.listDisabled().catch(() => ({ disabled: [] })),
         ])
-        const disabledNames = new Set(Object.keys(disabledInfo?.disabled ?? {}))
-        state.skills = data.skills.map(skill =>
-          skill.fileState === 'linked'
-            ? { ...skill, disabledByName: disabledNames.has(skill.name) }
-            : skill,
-        )
+        state.skills = data.skills
+        state.disabled = Array.isArray(disabledInfo?.disabled) ? disabledInfo.disabled : []
         state.duplicates = data.duplicates
         state.totals = data.totals
       } else if (tab === 'audit') {

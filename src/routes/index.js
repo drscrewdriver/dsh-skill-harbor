@@ -7,7 +7,7 @@
  * - 面板席位在 Phase 2 是独立 api + 客户端渲染，不注册 settings tab
  */
 import { writeFileSync, renameSync, unlinkSync, existsSync } from 'node:fs'
-import { basename } from 'node:path'
+import { basename, dirname, join, sep } from 'node:path'
 
 import { ROUTE_PREFIX, guarded, sendJson } from './guard.js'
 import { buildSnapshot, readSkillBody } from './store.js'
@@ -23,7 +23,8 @@ import { makeSource, isCommitSha, checkUpdate, applySync } from '../market/sourc
 import { readSources, saveSource } from '../market/store.js'
 import { readSettings, writeSettings } from '../settings.js'
 import { exportRulePack, importRulePack } from '../audit/ruleset.js'
-import { disableLink, enableLink, sweepRebuiltLinks, readDisabled, isLinkPath, removeLink, clearDisabled } from '../collect/disable-link.js'
+import { disableEntry, enableEntry, clearDisabledEntry, sweepRebuiltLinks, readDisabled, isLinkPath, removeLink, stateFile } from '../collect/disable-link.js'
+import { migrateLegacyDisabled, collectDisabledAcrossRoots, isBlockedByDisabled, reconcile } from '../collect/quarantine.js'
 import { appendDiag, diagFile } from './diag.js'
 
 function listSources(config) {
@@ -136,6 +137,21 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
       customSkillDirs: config.customSkillDirs ?? [],
       bundledSkillDir: config.bundledSkillDir,
     })
+    // 启动一次性迁移（rc.0）：旧 `<name>.disabled` 改名尾巴 + 旧 disabled.json tombstone
+    // → 搬进 `<root>/.disabled/`；旧 disabled.json 封存为 .bak 不再写。随后各根 reconcile
+    // 以磁盘对齐 INDEX。幂等：二次启动源已不在 → 无写入。
+    try {
+      const legacyTable = readDisabled(config)
+      migrateLegacyDisabled(config, initialRoots, {
+        tableFor: rootPath => Object.fromEntries(
+          Object.entries(legacyTable).filter(([, e]) => e && e.rootPath === rootPath),
+        ),
+        legacyStatePath: stateFile,
+      })
+      for (const root of initialRoots) reconcile(root.path)
+    } catch (error) {
+      logger.warn?.('[dsh-skill-harbor] legacy disable migration skipped', error)
+    }
     const onRootsChanged = () => {
       invalidate()
       for (const root of initialRoots) {
@@ -215,9 +231,29 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
     })
   })
 
-  // ---- 写：禁用/启用链接式技能 ----
-  // 禁用 = 把链接改名为 `<name>.disabled`（保留链接、不碰目标），并记 tombstone；
-  // 之后外部若重建同名链接，watcher 会自动摘掉新建的那条（见 sweepRebuiltLinks）。
+  // ---- 禁用/恢复/清理（rc.0：入口 move 进 `<root>/.disabled/`，非改名）----
+  /** 从一个 linked/editable 观测反推磁盘入口（root 必须已被 collectRoots 枚举）。 */
+  const resolveEntry = (snap, observation) => {
+    if (observation.fileState === FILE_STATE.LINKED && typeof observation.linkPath === 'string') {
+      const entryPath = observation.linkPath
+      const rootPath = dirname(entryPath)
+      return { entryPath, rootPath, dirName: basename(entryPath), isLink: true }
+    }
+    if (observation.fileState === FILE_STATE.EDITABLE && typeof observation.path === 'string') {
+      const isPkg = basename(observation.path).toLowerCase() === 'skill.md'
+      const entryPath = isPkg ? dirname(observation.path) : observation.path
+      const rootPath = dirname(entryPath)
+      if (!snap.roots.some(r => r.path === rootPath)) return null
+      return { entryPath, rootPath, dirName: basename(entryPath), isLink: false }
+    }
+    return null
+  }
+  const readOnlyRoot = (snap, rootPath) => {
+    const r = snap.roots.find(item => item.path === rootPath)
+    return r !== undefined && r.source === 'bundled'
+  }
+
+  // 禁用：把入口整体 move 进 `.disabled/`；linked 与 copy（editable 目录包）统一走这条。
   register('/link/disable', ['POST'], async (req, res, body) => {
     const snap = await snapshot()
     const name = body?.name
@@ -225,58 +261,64 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
       sendJson(res, 400, { error: 'name-required' })
       return
     }
-
-    // 只接受本次扫描里真实存在的 linked 条目 —— 防任意路径改名
+    // 只接受本次扫描真实存在的 linked / editable 条目（防任意路径）
     const observation = snap.observations.find(
-      o => o.name === name && o.fileState === FILE_STATE.LINKED && typeof o.linkPath === 'string',
+      o => o.name === name && (o.fileState === FILE_STATE.LINKED || o.fileState === FILE_STATE.EDITABLE),
     )
     if (observation === undefined) {
-      sendJson(res, 404, { error: 'link-not-found' })
+      sendJson(res, 404, { error: 'entry-not-found' })
       return
     }
-
-    const linkPath = observation.linkPath
-    const rootPath = linkPath.slice(0, Math.max(0, linkPath.length - name.length - 1))
-    if (!isLinkPath(linkPath)) {
-      sendJson(res, 409, { error: 'not-a-link' })
+    const loc = resolveEntry(snap, observation)
+    if (loc === null) {
+      sendJson(res, 409, { error: observation.fileState === FILE_STATE.LINKED ? 'not-a-link' : 'root-not-resolved' })
       return
     }
-
-    const outcome = disableLink(config, rootPath, name)
+    if (readOnlyRoot(snap, loc.rootPath)) {
+      sendJson(res, 403, { error: 'read-only-root' }) // A9 / F6：只读根绝不造 .disabled
+      return
+    }
+    if (loc.isLink && !isLinkPath(loc.entryPath)) {
+      sendJson(res, 409, { error: 'not-a-link' }) // TOCTOU 复检
+      return
+    }
+    const outcome = disableEntry(config, loc.rootPath, loc.dirName, { name })
     if (!outcome.ok) {
       sendJson(res, outcome.reason === 'permission-denied' ? 403 : 409, { error: outcome.reason })
       return
     }
     invalidate()
-    sendJson(res, 200, { ok: true, name, renamedTo: outcome.renamedTo, restored: outcome.restored })
+    appendDiag(config, { action: 'disable', name, dirName: loc.dirName, rootPath: loc.rootPath, mode: outcome.entry?.mode })
+    sendJson(res, 200, { ok: true, name, movedTo: outcome.movedTo, fingerprint: outcome.fingerprint ?? null, restored: outcome.restored })
   })
 
+  // 恢复：从 `.disabled/` move 回根第一层。禁用条目按 name/dirName 跨根定位。
   register('/link/enable', ['POST'], async (req, res, body) => {
     const name = body?.name
     if (typeof name !== 'string' || name === '') {
       sendJson(res, 400, { error: 'name-required' })
       return
     }
-    const table = readDisabled(config)
-    const entry = table[name]
-    if (entry === undefined || typeof entry.rootPath !== 'string') {
+    const snap = await snapshot()
+    const entries = collectDisabledAcrossRoots(snap.roots)
+    const lc = name.toLowerCase()
+    const found = entries.find(e => String(e.name).toLowerCase() === lc || String(e.dirName).toLowerCase() === lc)
+    if (found === undefined || typeof found.rootPath !== 'string') {
       sendJson(res, 404, { error: 'not-disabled' })
       return
     }
-    const outcome = enableLink(config, entry.rootPath, name)
+    const outcome = enableEntry(config, found.rootPath, found.dirName)
     if (!outcome.ok) {
-      sendJson(res, 409, { error: outcome.reason })
+      sendJson(res, outcome.reason === 'permission-denied' ? 403 : 409, { error: outcome.reason })
       return
     }
     invalidate()
+    appendDiag(config, { action: 'enable', name, dirName: found.dirName, rootPath: found.rootPath })
     sendJson(res, 200, { ok: true, name, restored: outcome.restored })
   })
 
-  // ---- 写：删除链接式技能（R1，用户 2026-12-04）----
-  // 与 /link/disable 的语义区别：禁用 = 改名保留、可恢复；
-  // 删除 = 把链接入口整个摘掉。**目标目录绝不碰** —— removeLink 只做
-  // isSymbolicLink ? unlinkSync : 非递归 rmdirSync（F7 实测：删 junction
-  // 不穿透，目标 SKILL.md 完好）。
+  // ---- 写：删除链接式技能（R1）——与禁用区别：删除是整个摘掉入口，不搬进禁用库 ----
+  // 目标目录绝不碰：removeLink 只做 isSymbolicLink ? unlinkSync : 非递归 rmdirSync。
   register('/delete-link', ['POST'], async (req, res, body) => {
     const snap = await snapshot()
     const name = body?.name
@@ -284,8 +326,6 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
       sendJson(res, 400, { error: 'name-required' })
       return
     }
-
-    // 第一道闸：只接受本次扫描里真实存在的 linked 条目
     const observation = snap.observations.find(
       o => o.name === name && o.fileState === FILE_STATE.LINKED && typeof o.linkPath === 'string',
     )
@@ -293,34 +333,56 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
       sendJson(res, 404, { error: 'link-not-found' })
       return
     }
-    // 第二道闸：路径必须在 linkedAllowlist（快照是唯一可信来源）
     if (!snap.linkedAllowlist.has(observation.linkPath)) {
       sendJson(res, 403, { error: 'not-in-allowlist' })
       return
     }
-    // 删前现场复检（TOCTOU：扫描后可能被换成真目录）
     if (!isLinkPath(observation.linkPath)) {
       sendJson(res, 409, { error: 'not-a-link' })
       return
     }
-
     const outcome = removeLink(observation.linkPath)
     if (!outcome.ok) {
       sendJson(res, outcome.reason === 'permission-denied' ? 403 : 409, { error: outcome.reason })
       return
     }
-    // 链接已摘 → tombstone 失去载体，清掉防巡检误判（风险4）。
-    // 键可能是 frontmatter 名或目录名（禁用改名后两者不同），两个都清。
-    clearDisabled(config, name)
-    const dirName = basename(observation.linkPath)
-    if (dirName !== name) clearDisabled(config, dirName)
     invalidate()
+    appendDiag(config, { action: 'delete-link', name, linkPath: observation.linkPath })
     sendJson(res, 200, { ok: true, name, linkPath: observation.linkPath, targetPreserved: true })
   })
 
-  // ---- 读：当前禁用态清单 ----
-  register('/link/disabled', ['GET'], async (req, res) => {
-    sendJson(res, 200, { disabled: readDisabled(config) })
+  // ---- 禁用库：GET 跨根聚合清单 / DELETE 永久清掉一条禁用条目 ----
+  register('/link/disabled', ['GET', 'DELETE'], async (req, res, body, method) => {
+    if (method === 'GET') {
+      const snap = await snapshot()
+      sendJson(res, 200, { disabled: collectDisabledAcrossRoots(snap.roots) })
+      return
+    }
+    const name = body?.name
+    if (typeof name !== 'string' || name === '') {
+      sendJson(res, 400, { error: 'name-required' })
+      return
+    }
+    const snap = await snapshot()
+    const entries = collectDisabledAcrossRoots(snap.roots)
+    const lc = name.toLowerCase()
+    const found = entries.find(e => String(e.name).toLowerCase() === lc || String(e.dirName).toLowerCase() === lc)
+    if (found === undefined || typeof found.rootPath !== 'string') {
+      sendJson(res, 404, { error: 'not-disabled' })
+      return
+    }
+    if (!existsSync(found.rootPath)) {
+      sendJson(res, 409, { error: 'root-missing' })
+      return
+    }
+    const outcome = clearDisabledEntry(config, found.rootPath, found.dirName)
+    if (!outcome.ok) {
+      sendJson(res, outcome.reason === 'permission-denied' ? 403 : 409, { error: outcome.reason })
+      return
+    }
+    invalidate()
+    appendDiag(config, { action: 'clear-disabled', name, dirName: found.dirName, rootPath: found.rootPath, mode: found.mode })
+    sendJson(res, 200, { ok: true, name })
   })
 
   // ---- 读：单技能正文 ----
@@ -534,6 +596,12 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
 
     const results = []
     for (const skill of parsed.skills) {
+      // 创建侧同闸（A8）：目标根的 `.disabled/` 命中同名 → 不写盘（先取消禁用/清理）
+      const blocked = isBlockedByDisabled(targetRoot.path, { name: skill.name, dirName: skill.name })
+      if (blocked !== null) {
+        results.push({ name: skill.name, installed: false, reason: 'name-disabled', message: `"${skill.name}" 已在禁用库（.disabled），先取消禁用或清理禁用项再导入` })
+        continue
+      }
       const placement = decidePlacement({
         skillName: skill.name,
         targetRoot,

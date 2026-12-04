@@ -1,4 +1,41 @@
 # Changelog
+## 0.7.0-rc.0 — 2026-12-05 · **禁用语义修正（预发）：改名禁用 → 就地隔离 `.disabled/`**
+
+> 0.7.0 线首版，属「拖入地址 → 链接 / 复制」计划（`.agents/plans/skill-harbor-drop-address-link-copy`）
+> 的 Phase 1。本版只修**禁用语义**，链接创建与 drop UI 在后续 rc 补齐。
+
+**为什么是正确性修复（不是重构）**
+- rc.8/rc.9 的禁用 = 把链接目录改名 `<name>.disabled`。但宿主 `skill-filesystem` 的
+  `discoverRoot()` 只扫根目录**第一层**、身份取 frontmatter `name`、**无 `.disabled` 过滤**
+  （`index.ts:738-766`）——改名后的 junction 仍在第一层，宿主顺链接读到 `SKILL.md` → **照旧加载**。
+  即改名是**假禁用**：面板看似禁了，模型仍能调用。
+
+**本版怎么做**
+- 新增 `src/collect/quarantine.js`：禁用库 = 被禁用根内的 `<root>/.disabled/`，**磁盘是唯一真源**，
+  `INDEX.json` 只作派生缓存；`reconcile()` 以磁盘重建（mode 由 `isLinkPath` 判、target 由 realpath 取、
+  指纹 `sha256(SKILL.md)+':'+size`）；四键 `isBlockedByDisabled`（name / dirName / targetRealpath / fingerprint，
+  name 统一小写）实现「重建即清理」；`migrateLegacyDisabled` 一次性迁移旧 `.disabled` 尾巴 + 旧 `disabled.json`。
+- `disable-link.js`：`disableLink`/`enableLink` 改名为 `disableEntry`/`enableEntry`，动作由「改名」换成
+  「move 进 `.disabled/` / move 回」；新增 `clearDisabledEntry`（链接 `removeLink`、真目录断言在 `.disabled` 内才 `rm -rf`）；
+  `sweepRebuiltLinks` 改走四键判定；`isLinkPath`/`removeLink` 原签名保留（后续 rc 的链接创建依赖）。
+- 统一禁用：不再只限链接，**copy 装进来的真目录同样** move 进 `.disabled/`。
+- 路由（`routes/index.js`）：`/link/disable`、`/link/enable` 走新实现；`/link/disabled` 的 GET 改**跨根聚合**、
+  同一路径增 DELETE 永久清理；只读根（`bundled`）禁用 → `403 read-only-root`，`.disabled` 被真技能占用 →
+  `409 quarantine-conflict`；`/import` 落盘前调 `assertNotDisabled`（创建侧同闸，命中 → `name-disabled`）；
+  启动流程调 `migrateLegacyDisabled` + 各根 `reconcile`（幂等）。
+- 观测：禁用/恢复/清理/删链接写 `~/.dsh/skill-harbor/diag.jsonl`。
+- client：面板 overview 新增「**禁用库**」区块（恢复 / 清理入口 + 来源未知 / 断链标注）；
+  修正 `/link/disabled` 数组消费；`api.clearDisabled`；10 语补 8 键（`disabledSection` 等）。
+
+**验证**
+- 测试 187 → **197 项全绿**（`link-disable.test.mjs` 重写覆盖 A1–A7/A10–A12，用 `hostSkillNames()`
+  复刻宿主第一层发现，坐实「禁用后 host 真不可见 + target 零写入」；`integration-http.test.mjs` 新增
+  disable/enable/GET/DELETE 往返 + CSRF 3 例；`link-delete.test.mjs` 末例改新模型）。
+- `check-release` ①②④ 通过；③ 需在提交 lib/ 后复跑（构建产物随源码同提交）。
+
+**未覆盖（需真机）**
+- G1 真机验证「禁用 → 重启宿主 → 该技能仍不可见」需 disposable profile / 桌面端交互，本机未跑。
+
 ## 0.6.1-rc.9 — 2026-12-04 · **链接技能删除 + 设置侧栏独立节**
 
 **① 链接技能支持删除（R1）**
