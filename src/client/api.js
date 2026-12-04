@@ -77,6 +77,10 @@ export const api = {
   clearDisabled: name => request('/link/disabled', { method: 'DELETE', body: { name } }),
   // 删除链接（R1）：整个摘掉链接入口，目标目录保持原样
   deleteLink: name => request('/delete-link', { method: 'POST', body: { name } }),
+  // 拖入地址：预览（只读）/ 应用（落盘）/ 历史
+  dropPreview: src => request(`/drop/preview?src=${encodeURIComponent(src)}`),
+  dropApply: body => request('/drop/apply', { method: 'POST', body }),
+  dropHistory: limit => request(`/drop/history?limit=${limit ?? 20}`),
 }
 
 /** 取某语言的字典，缺省回落 zh。 */

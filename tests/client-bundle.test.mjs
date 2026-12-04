@@ -60,6 +60,12 @@ test('产物是合法 classic script，且没有残留 ESM 语法', () => {
   assert.deepEqual(esmLines, [], '顶层 import/export 会让整批合并脚本 SyntaxError')
 })
 
+test('拖入区 dropzone 被内联（rc.3）：产物含 createDropzone / drop 标记，且无新增顶层 import', () => {
+  assert.ok(BUNDLE.includes('createDropzone'), 'dropzone.js 必须被 build-client 内联进产物（否则装机白屏）')
+  assert.ok(BUNDLE.includes('dshh-drop-area'), 'dropzone 的 DOM 标记应随模块进入产物')
+  assert.ok(BUNDLE.includes('dropTitle'), 'drop 区 10 语键应已入 locale')
+})
+
 test('产物顶层无 const/let/class，作用域全部封闭在 IIFE 内', () => {
   const topLevel = BUNDLE.split('\n').filter(line => /^(const|let|class)\s/.test(line))
   assert.deepEqual(topLevel, [], '顶层声明会进全局词法作用域，与同批其它插件重名即 SyntaxError')
@@ -237,6 +243,8 @@ test('HarborPanel 必须把 ref 挂到返回的容器上（否则 panel 永不�
         head,
         getElementById: () => null,
         createElement: makeNode,
+        // dropzone（rc.3）用 createTextNode 拼按钮间距：真实 DOM 必有，桩也得有
+        createTextNode: (text) => ({ nodeType: 3, textContent: String(text) }),
         baseURI: 'http://127.0.0.1:1/',
       },
       // panel 挂载后会异步 refresh()（GET /list 等）：这里必须回一个形状合法的

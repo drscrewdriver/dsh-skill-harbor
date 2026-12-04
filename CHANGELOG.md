@@ -1,4 +1,17 @@
 # Changelog
+## 0.7.0-rc.3 — 2026-12-05 · **面板拖入区 UI（预发）**
+
+> 「拖入地址 → 链接 / 复制」计划 Phase 3。接 rc.2 的 `/drop/*`，把入口搬进面板。
+
+**新增**
+- `src/client/dropzone.js`（无顶层 import，可被 build-client 内联）：拖拽/粘贴路径或 https URL → `dropPreview` 渲染审计卡（kind/skills/verdict/warnings/shadowed）→ 选目标根+方式（link 仅在预览允许时可选）→ `dropApply` 两段式落盘，warn 档需 confirm。
+  - 事件走捕获阶段 + stopImmediatePropagation（paste-dock #3 教训：防其它 drop 插件抢事件）。
+  - File 树/zip 分支预留，rc.4 并入 copy。
+- `panel.js`：overview 顶部挂载 dropzone；`api.js` 新增 `dropPreview/dropApply/dropHistory`。
+- locales 10 语各 +21 个 `drop*` 键；样式 `.dshh-drop*`。
+
+**测试**：+1（client-bundle 内联断言 dropzone/`dshh-drop-area`/`dropTitle`；DOM 桩补 `document.createTextNode`），217→218 全绿；模块内联数 9→10。
+
 ## 0.7.0-rc.2 — 2026-12-05 · **drop 解析/落盘 API（预发）**
 
 > 「拖入地址 → 链接 / 复制」计划 Phase 2 后半。本版是 host 侧 `/drop/*`（curl 可验），面板入口在 rc.3。

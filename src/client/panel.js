@@ -6,6 +6,7 @@
  */
 import { api, dict } from './api.js'
 import { FILE_STATE_LABEL } from './labels.js'
+import { createDropzone } from './dropzone.js'
 
 // 分号必须有：下一行以 (function () { 开头，没有分号时 ASI 不会断句，
 // 解析成 'dsh-skill-harbor-style'(function(){...})() —— 直接
@@ -234,6 +235,18 @@ function injectStyles() {
     .dshh-dup-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 12px; }
     .dshh-dup-meta { opacity: 0.6; }
     .dshh-dup-winner { color: #4caf50; font-weight: 600; }
+    .dshh-drop { border: 1px dashed var(--dsw-alias-border, #3336); border-radius: 6px; padding: 10px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .dshh-drop-title { font-weight: 600; }
+    .dshh-drop-area { padding: 16px; text-align: center; border-radius: 6px; background: var(--dsw-alias-surface, #ffffff08); cursor: pointer; opacity: 0.8; }
+    .dshh-drop-area:hover, .dshh-drop-hot { opacity: 1; outline: 2px solid #2196f3; }
+    .dshh-drop-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .dshh-drop-input { flex: 1; min-width: 160px; padding: 4px 8px; border-radius: 4px; border: 1px solid var(--dsw-alias-border, #3336); background: transparent; color: inherit; }
+    .dshh-drop-card { border: 1px solid var(--dsw-alias-border, #3334); border-radius: 6px; padding: 8px; font-size: 12px; }
+    .dshh-drop-skill { padding: 2px 0; }
+    .dshh-drop-findings, .dshh-drop-note { opacity: 0.7; }
+    .dshh-drop-warns { margin: 4px 0; padding-left: 18px; color: #ff9800; }
+    .dshh-drop-msg { min-height: 16px; font-size: 12px; opacity: 0.85; }
+    .dshh-btn-primary { border-color: #2196f3; color: #2196f3; }
   `
   document.head.appendChild(style)
 }
@@ -268,6 +281,8 @@ export function createPanel(options = {}) {
   const root = el('div', { className: 'dshh-root' })
   const tabsBar = el('div', { className: 'dshh-tabs' })
   const body = el('div', {})
+  // 拖入区（rc.3）：挂在 overview 顶部；refresh 为函数声明，提升可用
+  const dropzone = createDropzone({ api, t, refresh })
 
   const tabs = [
     ['overview', t.tabOverview],
@@ -294,17 +309,17 @@ export function createPanel(options = {}) {
   function renderOverview() {
     const hasSkills = state.skills.length > 0
     const hasDisabled = Array.isArray(state.disabled) && state.disabled.length > 0
+    const parts = [dropzone.node]
     if (!hasSkills && !hasDisabled) {
-      return el('div', { className: 'dshh-empty', text: t.noSkills })
+      parts.push(el('div', { className: 'dshh-empty', text: t.noSkills }))
+      return el('div', {}, parts)
     }
 
-    return el('div', {}, [
-      // 同名冲突先给树状视图：谁的 rank 高、谁被压住
-      hasSkills && state.duplicates.length > 0 ? renderDuplicates() : el('span', {}),
-      hasSkills ? renderTable() : el('span', {}),
-      // 禁用库：入口搬进 .disabled/ 后不在上面的列表里，单独区块给出「取消禁用 / 清理入口」
-      renderDisabled(),
-    ])
+    parts.push(hasSkills && state.duplicates.length > 0 ? renderDuplicates() : el('span', {}))
+    parts.push(hasSkills ? renderTable() : el('span', {}))
+    // 禁用库：入口搬进 .disabled/ 后不在上面的列表里，单独区块给出「取消禁用 / 清理入口」
+    parts.push(renderDisabled())
+    return el('div', {}, parts)
   }
 
   /**
