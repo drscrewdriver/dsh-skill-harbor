@@ -26,8 +26,8 @@ import { collectDirectory } from '../collect/local-dir.js'
 import { createLink, validateLinkTarget } from '../collect/link-create.js'
 import { isBlockedByDisabled } from '../collect/quarantine.js'
 import { isValidSkillName } from '../provider/candidates.js'
-import { auditSkillText } from '../audit/rules.js'
-import { decidePlacement, installSkill, parseSkillsFromArchive, skillsFromFiles } from '../market/install.js'
+import { previewSkillInstall, evaluateSkillForInstall } from '../market/preview-skill-install.js'
+import { installSkill, parseSkillsFromArchive, skillsFromFiles } from '../market/install.js'
 import { isAllowedUrl, fetchArchive } from '../market/fetch.js'
 import { IMPORT_LIMITS } from '../market/zip.js'
 
@@ -56,20 +56,13 @@ function statusFor(reason) {
   return 400
 }
 
-/** 一个技能的预览条目。 */
-function auditEntry(skill) {
-  const audit = auditSkillText(skill.content, { name: skill.name })
-  return { name: skill.name, files: (skill.siblings?.length ?? 0), audit: { verdict: audit.verdict, findings: audit.findings } }
-}
-
-/** 跨全部根算落点判定，返回 [{targetSource, ok, reason?}]。 */
-function placementsFor(skillName, snap) {
-  return snap.roots.map(root => {
-    const p = decidePlacement({
-      skillName, targetRoot: root, allRoots: snap.roots, observations: snap.observations,
-    })
-    return { targetSource: root.source, ok: p.ok, ...(p.ok ? {} : { reason: p.reason }) }
-  })
+/**
+ * 预览行与落点判定统一走 `previewSkillInstall()`（`0.9.0-rc.1` 抽内核）：
+ * drop 与 market 返同形 `{skills, placement, warnings}`，不留两套放置口径。
+ * 这里只补 drop 特有的 `modes`（能不能链）判定。
+ */
+function previewFrom(skills, snap, targetSource) {
+  return previewSkillInstall({ skills, roots: snap.roots, observations: snap.observations, targetSource })
 }
 
 /**
@@ -154,22 +147,21 @@ export function createDropHandlers(deps) {
       return
     }
 
-    const skillEntries = collected.skills.map(auditEntry)
+    const skillEntries = collected.skills
     const primary = collected.skills[0]
     const targetReal = realpathSafe(abs)
     const linkOk = primary && isValidSkillName(basename(targetReal ?? abs)) && validateLinkTarget({ target: abs, roots: snap.roots }).ok
 
-    const warnings = []
-    if (collected.skippedSymlinks > 0) warnings.push(`跳过了 ${collected.skippedSymlinks} 个符号链接`)
-    const placement = primary ? placementsFor(primary.name, snap) : []
-    if (placement.length > 0 && placement.every(p => !p.ok)) warnings.push('所有可写根都会被更强来源遮蔽或冲突')
+    const preview = previewFrom(skillEntries, snap)
+    const warnings = [...preview.warnings]
+    if (collected.skippedSymlinks > 0) warnings.unshift(`跳过了 ${collected.skippedSymlinks} 个符号链接`)
 
     sendJson(res, 200, {
       kind: 'local-dir',
       resolved: { name: primary?.name ?? basename(abs), target: targetReal },
       modes: linkOk ? ['link', 'copy'] : ['copy'],
-      skills: skillEntries,
-      placement,
+      skills: preview.skills,
+      placement: preview.placement,
       warnings,
     })
   }
@@ -208,13 +200,14 @@ export function createDropHandlers(deps) {
         return
       }
       const primary = skills[0]
+      const preview = previewFrom(skills, snap)
       sendJson(res, 200, {
         kind: 'local-dir',
         resolved: { name: primary.name, via: 'browser-files' },
         modes: ['copy'],
-        skills: skills.map(auditEntry),
-        placement: placementsFor(primary.name, snap),
-        warnings: skills.length > 1 ? [`File 树含 ${skills.length} 个技能，apply 将逐个落盘`] : [],
+        skills: preview.skills,
+        placement: preview.placement,
+        warnings: [...preview.warnings, ...(skills.length > 1 ? [`File 树含 ${skills.length} 个技能，apply 将逐个落盘`] : [])],
       })
       return
     }
@@ -359,32 +352,17 @@ export function createDropHandlers(deps) {
       }
     }
 
-    // 逐技能：名称闸 → 禁用同闸 → 落点 → 审计 → 写
+    // 逐技能：同一内核 `evaluateSkillForInstall`（名字闸 → 禁用同闸 → 落点 → 审计 → warn 需 confirm）
     const results = []
     for (const skill of skills) {
-      if (!isValidSkillName(skill.name)) {
-        results.push({ name: skill.name, installed: false, reason: 'invalid-name' })
+      const decision = evaluateSkillForInstall({
+        skill, root, roots: snap.roots, observations: snap.observations, confirm, slug: false,
+      })
+      if (!decision.ready) {
+        results.push({ name: skill.name, installed: false, reason: decision.reason, message: decision.message, ...(decision.findings === undefined ? {} : { findings: decision.findings }) })
         continue
       }
-      if (isBlockedByDisabled(root.path, { name: skill.name, dirName: skill.name })) {
-        results.push({ name: skill.name, installed: false, reason: 'name-disabled' })
-        continue
-      }
-      const placement = decidePlacement({ skillName: skill.name, targetRoot: root, allRoots: snap.roots, observations: snap.observations })
-      if (!placement.ok) {
-        results.push({ name: skill.name, installed: false, reason: placement.reason, message: placement.message })
-        continue
-      }
-      const audit = auditSkillText(skill.content, { name: skill.name })
-      if (audit.verdict === 'fail') {
-        results.push({ name: skill.name, installed: false, reason: 'audit-fail', findings: audit.findings })
-        continue
-      }
-      if (audit.verdict === 'warn' && !confirm) {
-        results.push({ name: skill.name, installed: false, reason: 'needs-confirm', findings: audit.findings })
-        continue
-      }
-      const outcome = installSkill({ skill, targetDir: placement.targetDir })
+      const outcome = installSkill({ skill, targetDir: decision.targetDir })
       results.push({ name: skill.name, ...outcome, mode: 'copy' })
     }
 

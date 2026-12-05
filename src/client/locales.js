@@ -123,6 +123,19 @@ const zh = {
   marketDetails: '详情',
   marketInstall: '安装',
   marketInstallSoon: '安装入口将在下个版本开放',
+  /* market install (0.9.0-rc.1) */
+  marketPreview: '安装预览',
+  marketTargetRoot: '目标根',
+  marketWillWrite: '将写入',
+  marketWarnings: '提示',
+  marketConfirmArm: '审计有警告，再点一次确认',
+  marketConfirmYes: '确认安装',
+  marketConfirmNo: '取消',
+  marketInstalled: '已安装',
+  marketStale: '可更新',
+  marketApplying: '安装中…',
+  marketInstallDone: '安装完成',
+  marketInstallFail: '安装被拒',
 }
 
 const en = {
@@ -242,6 +255,19 @@ const en = {
   marketDetails: 'Details',
   marketInstall: 'Install',
   marketInstallSoon: 'Install opens in the next build',
+  /* market install (0.9.0-rc.1) */
+  marketPreview: 'Install preview',
+  marketTargetRoot: 'Target root',
+  marketWillWrite: 'Will write',
+  marketWarnings: 'Notes',
+  marketConfirmArm: 'Audit has warnings — click again to confirm',
+  marketConfirmYes: 'Confirm install',
+  marketConfirmNo: 'Cancel',
+  marketInstalled: 'Installed',
+  marketStale: 'Update available',
+  marketApplying: 'Installing…',
+  marketInstallDone: 'Install complete',
+  marketInstallFail: 'Install blocked',
 }
 
 const ja = {
@@ -361,6 +387,19 @@ const ja = {
   marketDetails: '詳細',
   marketInstall: 'インストール',
   marketInstallSoon: 'インストールは次のビルドで公開',
+  /* market install (0.9.0-rc.1) */
+  marketPreview: 'インストールプレビュー',
+  marketTargetRoot: '配置先',
+  marketWillWrite: '書き込み対象',
+  marketWarnings: '通知',
+  marketConfirmArm: '監査に警告、もう一度クリックで確定',
+  marketConfirmYes: 'インストール確定',
+  marketConfirmNo: 'キャンセル',
+  marketInstalled: 'インストール済み',
+  marketStale: '更新可',
+  marketApplying: 'インストール中…',
+  marketInstallDone: 'インストール完了',
+  marketInstallFail: 'インストール拒否',
 }
 
 const ko = {
@@ -480,6 +519,19 @@ const ko = {
   marketDetails: '세부 정보',
   marketInstall: '설치',
   marketInstallSoon: '설치는 다음 빌드에서 열립니다',
+  /* market install (0.9.0-rc.1) */
+  marketPreview: '설치 미리보기',
+  marketTargetRoot: '대상 루트',
+  marketWillWrite: '기록 대상',
+  marketWarnings: '알림',
+  marketConfirmArm: '감사 경고, 다시 클릭해 확인',
+  marketConfirmYes: '설치 확인',
+  marketConfirmNo: '취소',
+  marketInstalled: '설치됨',
+  marketStale: '업데이트 가능',
+  marketApplying: '설치 중…',
+  marketInstallDone: '설치 완료',
+  marketInstallFail: '설치 차단',
 }
 
 const fr = {
@@ -599,6 +651,19 @@ const fr = {
   marketDetails: 'Détails',
   marketInstall: 'Installer',
   marketInstallSoon: 'Installation disponible à la prochaine version',
+  /* market install (0.9.0-rc.1) */
+  marketPreview: 'Aperçu installation',
+  marketTargetRoot: 'Racine cible',
+  marketWillWrite: 'Fichiers écrits',
+  marketWarnings: 'Notes',
+  marketConfirmArm: 'Audit avec risques, cliquer encore pour valider',
+  marketConfirmYes: 'Confirmer',
+  marketConfirmNo: 'Annuler',
+  marketInstalled: 'Installé',
+  marketStale: 'Mise à jour possible',
+  marketApplying: 'Installation…',
+  marketInstallDone: 'Installation terminée',
+  marketInstallFail: 'Installation refusée',
 }
 
 const de = {
@@ -718,6 +783,19 @@ const de = {
   marketDetails: 'Details',
   marketInstall: 'Installieren',
   marketInstallSoon: 'Installation folgt im nächsten Build',
+  /* market install (0.9.0-rc.1) */
+  marketPreview: 'Installationsvorschau',
+  marketTargetRoot: 'Zielroot',
+  marketWillWrite: 'Schreibt',
+  marketWarnings: 'Hinweise',
+  marketConfirmArm: 'Audit-Warnung — erneut klicken zum Bestätigen',
+  marketConfirmYes: 'Installation bestätigen',
+  marketConfirmNo: 'Abbrechen',
+  marketInstalled: 'Installiert',
+  marketStale: 'Update möglich',
+  marketApplying: 'Installation läuft…',
+  marketInstallDone: 'Installation fertig',
+  marketInstallFail: 'Installation blockiert',
 }
 
 const it = {
@@ -837,6 +915,19 @@ const it = {
   marketDetails: 'Dettagli',
   marketInstall: 'Installa',
   marketInstallSoon: 'Installa nella prossima build',
+  /* market install (0.9.0-rc.1) */
+  marketPreview: 'Anteprima installazione',
+  marketTargetRoot: 'Radice destino',
+  marketWillWrite: 'File scritti',
+  marketWarnings: 'Note',
+  marketConfirmArm: 'Avvisi di audit, cliccare di nuovo per confermare',
+  marketConfirmYes: 'Conferma',
+  marketConfirmNo: 'Annulla',
+  marketInstalled: 'Installato',
+  marketStale: 'Aggiornamento disponibile',
+  marketApplying: 'Installazione…',
+  marketInstallDone: 'Installazione completata',
+  marketInstallFail: 'Installazione bloccata',
 }
 
 const ru = {
@@ -956,6 +1047,19 @@ const ru = {
   marketDetails: 'Подробнее',
   marketInstall: 'Установить',
   marketInstallSoon: 'Установка откроется в следующей сборке',
+  /* market install (0.9.0-rc.1) */
+  marketPreview: 'Предпросмотр установки',
+  marketTargetRoot: 'Корень назначения',
+  marketWillWrite: 'Будет записано',
+  marketWarnings: 'Замечания',
+  marketConfirmArm: 'Аудит с предупреждениями — кликните ещё раз',
+  marketConfirmYes: 'Подтвердить установку',
+  marketConfirmNo: 'Отмена',
+  marketInstalled: 'Установлено',
+  marketStale: 'Доступно обновление',
+  marketApplying: 'Установка…',
+  marketInstallDone: 'Установлено',
+  marketInstallFail: 'Установка отклонена',
 }
 
 const es = {
@@ -1075,6 +1179,19 @@ const es = {
   marketDetails: 'Detalles',
   marketInstall: 'Instalar',
   marketInstallSoon: 'La instalación llega en la siguiente versión',
+  /* market install (0.9.0-rc.1) */
+  marketPreview: 'Vista previa de instalación',
+  marketTargetRoot: 'Raíz destino',
+  marketWillWrite: 'Escribirá',
+  marketWarnings: 'Avisos',
+  marketConfirmArm: 'Auditoría con avisos: clic de nuevo para confirmar',
+  marketConfirmYes: 'Confirmar instalación',
+  marketConfirmNo: 'Cancelar',
+  marketInstalled: 'Instalado',
+  marketStale: 'Actualización disponible',
+  marketApplying: 'Instalando…',
+  marketInstallDone: 'Instalación completa',
+  marketInstallFail: 'Instalación bloqueada',
 }
 
 const pt = {
@@ -1194,6 +1311,19 @@ const pt = {
   marketDetails: 'Detalhes',
   marketInstall: 'Instalar',
   marketInstallSoon: 'A instalação abre na próxima versão',
+  /* market install (0.9.0-rc.1) */
+  marketPreview: 'Pré-visualização da instalação',
+  marketTargetRoot: 'Raiz de destino',
+  marketWillWrite: 'Gravará',
+  marketWarnings: 'Avisos',
+  marketConfirmArm: 'Auditoria com avisos: clique de novo para confirmar',
+  marketConfirmYes: 'Confirmar instalação',
+  marketConfirmNo: 'Cancelar',
+  marketInstalled: 'Instalado',
+  marketStale: 'Atualização disponível',
+  marketApplying: 'Instalando…',
+  marketInstallDone: 'Instalação concluída',
+  marketInstallFail: 'Instalação bloqueada',
 }
 
 export const LOCALES = { zh, en, ja, ko, fr, de, it, ru, es, pt }

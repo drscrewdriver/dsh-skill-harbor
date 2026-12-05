@@ -18,7 +18,8 @@ import { FILE_STATE, isWritable } from '../collect/observe.js'
 import { extractSkillMeta } from '../collect/frontmatter.js'
 import { auditSkillText } from '../audit/rules.js'
 import { budgetReport } from '../budget/announcement.js'
-import { parseSkillsFromArchive, decidePlacement, installSkill } from '../market/install.js'
+import { parseSkillsFromArchive, installSkill } from '../market/install.js'
+import { evaluateSkillForInstall } from '../market/preview-skill-install.js'
 import { makeSource, isCommitSha, checkUpdate, applySync } from '../market/source.js'
 import { readSources, saveSource } from '../market/store.js'
 import { readSettings, writeSettings } from '../settings.js'
@@ -650,23 +651,19 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
 
     const results = []
     for (const skill of parsed.skills) {
-      // 创建侧同闸（A8）：目标根的 `.disabled/` 命中同名 → 不写盘（先取消禁用/清理）
-      const blocked = isBlockedByDisabled(targetRoot.path, { name: skill.name, dirName: skill.name })
-      if (blocked !== null) {
-        results.push({ name: skill.name, installed: false, reason: 'name-disabled', message: `"${skill.name}" 已在禁用库（.disabled），先取消禁用或清理禁用项再导入` })
-        continue
-      }
-      const placement = decidePlacement({
-        skillName: skill.name,
-        targetRoot,
-        allRoots: snap.roots,
-        observations: snap.observations,
+      // 判定链路与 drop/市场共用同一内核（`0.9.0-rc.1`）：名字闸 → 禁用同闸 → 落点 → 审计
+      const decision = evaluateSkillForInstall({
+        skill, root: targetRoot, roots: snap.roots, observations: snap.observations, confirm: true, slug: false,
       })
-      if (!placement.ok) {
-        results.push({ name: skill.name, installed: false, reason: placement.reason, message: placement.message })
+      if (!decision.ready) {
+        results.push({
+          name: skill.name, installed: false, reason: decision.reason,
+          ...(decision.message === undefined ? {} : { message: decision.message }),
+          ...(decision.findings === undefined ? {} : { findings: decision.findings }),
+        })
         continue
       }
-      const outcome = installSkill({ skill, targetDir: placement.targetDir })
+      const outcome = installSkill({ skill, targetDir: decision.targetDir })
       results.push({ name: skill.name, ...outcome })
     }
 
@@ -784,12 +781,15 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
   register('/drop/apply', ['POST'], drop.apply)
   register('/drop/history', ['GET'], drop.history)
 
-  // ---- 市场：目录浏览与条目详情（`0.9.0-rc.0`，只读）----
-  // 现有四个 `/market/{sources,add-source,check,sync}` 保持原样（本版不掺行为变更），
-  // preview/apply/installs 在 rc.1 迁入同一工厂。
-  const market = createMarketHandlers({ config, logger, fetchImpl: deps.fetchImpl, ...(deps.market ?? {}) })
+  // ---- 市场：目录浏览（rc.0）+ 预览/安装/台账（rc.1）----
+  // 旧四个 `/market/{sources,add-source,check,sync}` 暂留本文件（只读源台账，行为未变），
+  // 带写入的 preview/apply/installs 在 `routes/market.js` 工厂里。
+  const market = createMarketHandlers({ config, logger, fetchImpl: deps.fetchImpl, snapshot, invalidate, ...(deps.market ?? {}) })
   register('/market/catalog', ['GET'], market.catalog)
   register('/market/item', ['GET'], market.item)
+  register('/market/install-preview', ['POST'], market.installPreview)
+  register('/market/install-apply', ['POST'], market.installApply)
+  register('/market/installs', ['GET'], market.installs)
 
   // ---- 统筹 Vault：只读矩阵（rc.0）+ 收编 preview/apply/rollback（rc.1）----
   const vault = createVaultHandlers({ snapshot, config, logger, invalidate }, deps.vault)

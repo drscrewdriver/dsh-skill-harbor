@@ -8,10 +8,9 @@
 ## Phase 0: 前置
 - [x] task_0.1: 落 `0.7.0-rc.0` 禁用语义（drop spec §3.2b）—— 市场装完要能真禁用
       · 验证：随 0.7.0 主线晋级（入口 move 进 `<root>/.disabled/`，宿主 `skills.list()` 不加载隐藏目录）✅（已发布 npm 0.7.0 / tag v0.7.0；2026-12-06 核对）
-- [ ] task_0.2: 抽出 `src/market/preview-skill-install.js`：把 `audit → decidePlacement → 目标根` 收成一个函数
-      · 现状态：该链路仍内联在 `routes/drop.js` （runApply 逐技能循环）与 `routes/index.js` （`/import`）
-      · 归入 Phase 2（与 install-preview 同版才能做同形对照测试）
-      · 验证：drop 与 market 各一个单测都调同一函数，返回同形 `{skills, placement, warnings}`
+- [x] task_0.2: 抽出 `src/market/preview-skill-install.js`：把 `audit → decidePlacement → 目标根` 收成一个函数
+      · 已落（随 `0.9.0-rc.1`）：`routes/drop.js` 删掉本地 `auditEntry`/`placementsFor`，`/import` 循环同改；两条路各自保留 `slug:false`（不替用户改名）
+      · 验证：`tests/market-install.test.mjs`「内核同形」例钉 `{skills, placement, warnings}` 键序与 `skills[0]` 形状；`tests/drop-*.test.mjs` 全绿证明收敛没改判定结果 ✅
 - [ ] task_0.3（R-1 补发）: 推 `v0.8.0-rc.0` / `v0.8.0-rc.1`（已 tag 未推）+ 补 `v0.7.0` Release
       · 验证：`npm view dsh-skill-harbor@0.8.0-rc.1 version` 命中 + `gh release list` 出现两条
       · ⚠ 不可逆（tag 一推即自动 npm publish），需用户在场确认
@@ -34,16 +33,17 @@
       · 验证：`npm view dsh-skill-harbor dist-tags --registry=https://registry.npmjs.org` 中 `rc=0.9.0-rc.0` 且 `latest` 不动；Release 列表有该条
 
 ## Phase 2: 预览 / 安装 / 台账（`0.9.0-rc.1`）
-- [ ] task_2.1: `src/market/installs.js` — `installs.json` 原子写 + 逐条校验 + `orphan` 反查
-      · 验证：损坏文件 → 空表 + `rejected`，列表不 500
-- [ ] task_2.2: `POST /market/install-preview`（含 `previewToken`），不写盘
-      · 验证：断言盘面 mtime 不变
-- [ ] task_2.3: `POST /market/install-apply` — 校验 token、sha256、名称、审计门、放置门
-      · 验证：token 过期/内容变 → 409 `preview-stale`
-- [ ] task_2.4: 安装成功写台账（`mode/sha/fingerprint/targetRoot`），**不写启停态**
-      · 验证：`disabled.json` 未变；`GET /market/installs` 有该条
-- [ ] task_2.5: 面板安装预览卡（名称/审计/体积/将写文件/遮蔽预告）+ 二次确认
-      · 验证：`window.confirm` 不用（端侧 WebView 不弹），自绘确认
+- [x] task_2.1: `src/market/installs.js` — `installs.json` 原子写 + 逐条校验 + `orphan` 反查
+      · 验证：损坏文件 → 空表 + `rejected:['unreadable']`，列表 200 不 500；改 `name` 不重算 id → 整条丢弃 `id-mismatch`；`files[]` 逐文件 sha256 支撑 `modified` 反查 ✅
+- [x] task_2.2: `POST /market/install-preview`（含 `previewToken`），不写盘
+      · 验证：目标根 `readdir` 与预览前一致 + `installs.json` 不存在；审计 fail 不发 token；link → 422 `mode-unsupported`；内置根 → 403 ✅
+      · 真机冒烟另抓出一处降级 bug（列目录失败被当「manifest 无清单」→ 只装 SKILL.md），已改为拒预览，见 CHANGELOG
+- [x] task_2.3: `POST /market/install-apply` — 校验 token、sha256、名称、审计门、放置门
+      · 验证：未知/过期/重放 token → 409 `preview-stale`；预览与落盘之间正文被改 → 409 且盘面零写入；warn 无 confirm → 422；成功即 `invalidate()`（计数 1）✅
+- [x] task_2.4: 安装成功写台账（`mode/sha/fingerprint/targetRoot`），**不写启停态**
+      · 验证：`disabled.json` / `stateFile` / `<root>/.disabled/` 三处安装后仍不存在；`GET /market/installs` 有该条，`/market/catalog` 合并出 `installed{stale:false}` ✅
+- [x] task_2.5: 面板安装预览卡（名称/审计/目标根/将写文件/警告）+ 二次确认
+      · 验证：`src/client/market.js` 无 `confirm(` 调用；warn 档第一次点击只置 `armed`（按钮文案换「确认安装」），第二次才带 `confirm:true`；`tests/market-panel.test.mjs` 3 例钉这三条 ✅
 - [ ] task_2.6: 收口 `0.9.0-rc.1`：版本 + CHANGELOG + `check-release` + tag `v0.9.0-rc.1` + push 触发发布
       · 验证：npm `rc=0.9.0-rc.1`；`gh release view v0.9.0-rc.1` 为 Pre-release 且正文非空壳
 

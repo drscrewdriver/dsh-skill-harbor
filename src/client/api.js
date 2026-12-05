@@ -97,6 +97,10 @@ export const api = {
   },
   marketItem: (sourceId, name) =>
     request(`/market/item?sourceId=${encodeURIComponent(sourceId)}&name=${encodeURIComponent(name)}`),
+  // 市场安装（0.9.0-rc.1）：两段式，预览零写盘只给 token，apply 才落盘
+  marketInstallPreview: body => request('/market/install-preview', { method: 'POST', body }),
+  marketInstallApply: body => request('/market/install-apply', { method: 'POST', body }),
+  marketInstalls: () => request('/market/installs'),
 }
 
 /** 取某语言的字典，缺省回落 zh。 */

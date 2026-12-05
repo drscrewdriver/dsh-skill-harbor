@@ -130,6 +130,7 @@
 - **V5 未重复发布**：发布前 `npm view dsh-skill-harbor versions --registry=…` 确认目标号未占
 - **V6a/V6b**：先 `npm run build` 再 pack（`prepack` 已串 build）；tgz 内 `lib` 与本地逐字节一致
 - **registry 钉死**：所有 view/publish 显式 `--registry https://registry.npmjs.org`（用户级 `~/.npmrc` 默认走 npmmirror 镜像，裸查会得陈旧值）
+- **同 tag 批次串行发布**（rc.0 批次实测踩坑，见 §7b）：凡共享同一 dist-tag 的多个 publish **不得并发跑**，一条 run 终态确认后再推下一条 tag；批次结束以 `npm view dist-tags` 复核为终点，CI 全绿不等于 tag 指对
 - **CDN/传播延迟属常态**：publish 返回 `PUT 202` 后 8–12min 版本端点才可见 —— 常规等待 + 复核，不作异常汇报；只有伴随明确失败信号（一直不出现 / shasum 不符）才展开诊断
 
 ---
@@ -158,9 +159,20 @@
 
 | 版本 | commit | tag 推送 | npm | GitHub Release | 测试 | 备注 |
 |---|---|---|---|---|---|---|
-| R-1（0.8.0-rc.0/rc.1 补发） | `e947010` / `98d4bc6` | ☐ 未推 | ☐ 未发（npm 无 0.8.0-rc.x） | ☐ | 242 / 262（当时） | tag 已在本地；待用户确认推（不可逆：tag 一推即自动 publish + Release） |
-| 0.9.0-rc.0 | tag 所在提交 | ☐（本地已打 `v0.9.0-rc.0`，未推） | ☐ | ☐ | 262→**306 全绿** | `check-release --version 0.9.0-rc.0` ①–④ 全 PASS；`verify-package.mjs` V1–V6 ALL PASS（V5 未发属预期）；**真机联网冒烟**（`anthropics/skills`@`c82f95bc9d`，无 manifest → `via=tree` 20 条）：首请 23 次 fetch / 二请 **0 次 fetch** 命中缓存（`cacheAgeMs=29`）、`refresh=1` 必重拉、`/market/item` 200 且正文 2235B == `entry.bytes`；冒烟拓出并修回一处真 bug（`buildSourceCatalog` 未传 `fetchImpl` 时调用 undefined → 真机一律 `fetch-failed`，单测全注入桩故未盖到）；README/双清单/description 同步去「基础骨架」旧口径 |
-| 0.9.0-rc.1 | — | ☐ | ☐ | ☐ | — | preview/apply + 台账 |
+| R-1（0.8.0-rc.0/rc.1 补发） | `e947010` / `98d4bc6` | ✅ 已推 | ✅ 0.8.0-rc.0 / 0.8.0-rc.1 均上架（npmjs 实测） | ✅ 两条 Pre-release；另手工补 `v0.7.0` Release 并 `--latest`（徽标原滞留 v0.6.0） | 242 / 262（当时） | v0.8.0-rc.0 首次 CI run 被并发 cancelled（1s）→ `gh run rerun` 后成功；0.7.x 当年未触发任何 workflow run（历史缺口，本线不追） |
+| 0.9.0-rc.0 | `91913ce` | ✅ 已推（`v0.9.0-rc.0`） | ✅ 上架，dist-tag `rc=0.9.0-rc.0`（需手工纠，见下） | ✅ Pre-release `v0.9.0-rc.0` | 262→**306 全绿** | `check-release --version 0.9.0-rc.0` ①–④ 全 PASS；`verify-package.mjs` V1–V6 ALL PASS（V5 未发属预期）；**真机联网冒烟**（`anthropics/skills`@`c82f95bc9d`，无 manifest → `via=tree` 20 条）：首请 23 次 fetch / 二请 **0 次 fetch** 命中缓存（`cacheAgeMs=29`）、`refresh=1` 必重拉、`/market/item` 200 且正文 2235B == `entry.bytes`；冒烟抓出并修回一处真 bug（`buildSourceCatalog` 未传 `fetchImpl` 时调用 undefined → 真机一律 `fetch-failed`，单测全注入桩故未盖到）；README/双清单/description 同步去「基础骨架」旧口径 |
+| 0.9.0-rc.1 | — | ☐ | ☐ | ☐ | 306→**323 全绿** | preview/apply + 台账：后端与测试已落地（新增 17 例），面板安装卡与 bump/tag 未完成 |
 | 0.9.0-rc.2 | — | ☐ | ☐ | ☐ | — | update/uninstall/job |
 | 0.9.0-rc.3（可选） | — | ☐ | ☐ | ☐ | — | 未触发则整版跳过 |
 | 0.9.0 | — | ☐ | ☐ | ☐ | — | 晋级 latest |
+
+### 7b. 发布终态核对（2026-12-06 实机）
+
+- `gh release list`：`v0.9.0-rc.0`(Pre) / `v0.8.0-rc.1`(Pre) / `v0.8.0-rc.0`(Pre) / `v0.7.0`(**Latest**) —— 三件套齐。
+- `npm view dsh-skill-harbor dist-tags --registry=https://registry.npmjs.org`：`latest=0.7.0`（未被 rc 拖动，符合预期）· `rc=0.9.0-rc.0` · `next=0.6.0`（历史遗留，本线不动它）。
+
+**踩到的坑（写进纪律）：同一 dist-tag 并发 publish 会互相覆盖。**
+R-1 与 rc.0 的三个 tag 一次性推出去 → 三条 workflow 并发跑，都 `npm publish --tag rc`。发布完成顺序（19:44:01 / 19:44:29 / 19:45:42）与 dist-tag 终态**不一致**：终值落在 `0.8.0-rc.0`，既不是时间最后一条也不是 semver 最新一条。也就是说 publish 输出全绿，`rc` 指向却是竞态结果。
+
+处置：`npm dist-tag add dsh-skill-harbor@0.9.0-rc.0 rc`（读端有秒级缓存，须 `npm view` 复核，不看命令回显）。
+纪律补充（§4 追加一条）：**多 tag 批次里凡共享同一 dist-tag 的 publish，必须串行**（一条 run 终态确认后再推下一条 tag），或在 ladder 里给每条线独立 tag；每次批次结束一律以 `npm view dist-tags` 复核终态，不以 CI 绿为终点。

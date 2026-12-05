@@ -1,4 +1,27 @@
 # Changelog
+## 0.9.0-rc.1 — 2026-12-06 · **市场安装：预览 / 落盘 / 台账 + 面板安装卡（预发）**
+
+> 「skill-harbor 市场线」Phase 2（tasks 0.2 + 2.1–2.5）。本版起市场有写盘动作，但只发生在 `install-apply`；`install-preview` 零写盘由单测与真机冒烟双重钉死。
+
+**新增**
+- `src/market/preview-skill-install.js`：**安装内核唯一入口**（`previewSkill` / `placementsFor` / `previewSkillInstall` / `evaluateSkillForInstall`），顺序固定：名字闸 → 禁用同闸 → 落点判定 → 审计 → warn 需 confirm。task 0.2 的「抽公共内核」在此落地：`routes/drop.js` 与 `routes/index.js` 的 `/import` 改调同一入口并删掉各自的本地副本。**行为变化**：drop 侧原本没有名字闸（非 kebab 目录名照旧落盘），`/import` 侧原本没有「同名已禁用」同闸；两者传 `slug:false`（保留原文名的入口不做改名），所以非合规名现在是**直接拒装并说理**，不再静默落盘；只有市场路径按确定性 slug 改名。
+- `src/market/installs.js`：安装台账 `~/.dsh/skill-harbor/installs.json`。`id = sha256(sourceId#name#commitSha)[:16]`，读盘重算不符整条丢弃并回报 `rejected`；**逐文件 `files[{path,sha256,bytes}]` 记账** —— 只有 sha 的台账在卸载时只能整目录删，会把用户手写的同目录文件一起带走，rc.2 的 uninstall 就靠这份清单逐条删。`reconcileInstalls` 磁盘反查：入口没了 → `orphan`+`missing`；我们写的文件被人改过 → `modified`/`modifiedCount`（真实逐文件 sha 比对，不是猜）。
+- `src/routes/market.js` 三条路由：`POST /market/install-preview`（零写盘，返 `previewToken`+`willWrite`+`targetRoot`+审计+警告）、`POST /market/install-apply`（复验 token/sha/名/审计/落点后落盘写台账，成功即 `invalidate()`）、`GET /market/installs`。`/market/catalog` 现按台账合并 `installed{mode,targetRoot,at,stale,installedSha}`（同 sha 不误报可更新）。
+  - **两段式防 TOCTOU**：token 绑 SKILL.md 的 sha256、5 分钟有效且一次性；apply 重抓比对，不一致 → 409 `preview-stale` **且不写盘**（绝不把上游新内容当旧预览装上）。
+  - **安装不写启停态**（spec 约束 7，`MichengAI#51` 的权限扩张教训）：全程不碰 `.disabled/` 与 `disabled.json`，单测断言安装后这三处仍不存在。
+  - 远程条目只给 `copy`：GitHub 条目是 commit 快照，链到上游工作目录等于把「钉死版本」换成浮动 ref → `link` 一律 422 `mode-unsupported`。
+  - 名称不合规按确定性 slug 落名，原名进台账 `displayName`（面板显示改名前后）。
+- `src/client/market.js`：安装预览卡（目标根 / 待写清单逐条 / 审计档位 / 警告 / 改名提示）+ **自绘两步确认** —— warn 档第一次点击只「上膛」（按钮换成「确认安装」），第二次才带 `confirm:true` 发请求；不用 `window.confirm`（宿主 webview 里原生弹窗要么被屏蔽要么阻塞整个 UI，且拿不到多语文案）。台账命中的条目按钮锁住并写明原因（同名重装只会 409，「更新」是 rc.2 的事）；被拒时卡片留在原地显示原因，不假装成功。
+- `src/market/adapter.js`：`parseTree` 除条目外同时回 `blobs`（全仓 blob 路径清单）与每条 `files` 计数，`list` 透传 —— 附属资源能不能抓，取决于这里有没有清单。
+- `src/client/api.js`：`marketInstallPreview` / `marketInstallApply` / `marketInstalls`；10 语新键 ×12（`marketPreview/marketTargetRoot/marketWillWrite/marketWarnings/marketConfirmArm/marketConfirmYes/marketConfirmNo/marketInstalled/marketStale/marketApplying/marketInstallDone/marketInstallFail`）。
+
+**真机冒烟抓出的第二处真问题**（单测全部注入桩，盖不到）
+- 首版 `loadSkillBundle` 把「列目录失败」和「manifest 源确实没有清单」并成同一分支 → GitHub 限流/断网时会**静默降级成只装 SKILL.md**：同一仓库同一条目两次跑出不同的 `willWrite`（一次 2 文件，一次 1 文件 + 「目录清单不可得」告警），而残缺包照样显示安装成功、台账照样记账。现改为：list 失败 → 502 拒预览且不发 token；单个附属资源抓取失败 → 502 `bundle-incomplete` 并指名是哪个文件；只有 manifest 源才降级且告警文案写明依据；附属资源超上限（16 件 / 1MB）保留「警告 + 继续」，不把截断做静默。补两条回归用例。
+
+**测试**：306 → **330 全绿**（+24：`tests/market-install.test.mjs` 19 例、`tests/market-panel.test.mjs` +5 例）。钉死项：预览后目标根与 `installs.json` 均不变、同 token 重放 → 409、预览与落盘之间正文被改 → 409 且零写入、warn 无 confirm → 422、内置根 → 403、link → 422、台账损坏 → 空表 + `rejected:unreadable`（不整页 500）、改 `name` 不重算 id → 整条丢弃 `id-mismatch`、`orphan`/`missing` 反查、drop 与 market 共用内核同形。
+
+**真机冒烟**（`.tempscript/mkt-rt-rc1.mjs` / `mkt-rt-rc1-probe*.mjs`，`anthropics/skills`@`c82f95bc9d`，临时 dshHome + 临时目标根，全程不碰真实 profile）：`via=tree` 20 条 / 469 blob；preview 200、token 36、`warnings=[]`、盘上无变化；apply 200 落 `SKILL.md`+`LICENSE.txt`、`invalidate()` 计数 1；台账 `files` 逐文件 sha256 与盘上一致（合计 19100B）；同 token 重放 → 409 `preview-stale`；装完 `/market/catalog` 该条带 `installed{mode:'copy',stale:false}` 且**零 fetch**；`/market/installs` `orphan=false`/`missing=0`/`modified=0`。
+
 ## 0.9.0-rc.0 — 2026-12-06 · **市场目录：适配器 + 聚合 + 缓存 + 只读浏览（预发）**
 
 > 「skill-harbor 市场线」Phase 1（`docs/plans/skill-harbor-market/`，与工区 `.agents/plans/` 同步）。本版**纯只读**：能搜能看能审计，不安装不落盘；preview/apply/台账在 rc.1。

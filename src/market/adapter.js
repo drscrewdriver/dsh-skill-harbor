@@ -84,9 +84,11 @@ export function parseTree(payload) {
 
   const seen = new Set()
   const entries = []
+  const blobs = []
   let skippedHidden = 0
   for (const node of payload.tree) {
     if (node?.type !== 'blob' || typeof node.path !== 'string') continue
+    blobs.push(node.path)
     // 隐藏目录（含 `.disabled/`）与顶层裸 SKILL.md 不算条目：与宿主 discoverRoot 同口径
     if (node.path.split('/').some(seg => seg.startsWith('.') && seg !== '')) {
       skippedHidden += 1
@@ -110,7 +112,13 @@ export function parseTree(payload) {
   }
   return {
     ok: true,
-    entries,
+    entries: entries.map(item => ({
+      ...item,
+      // `files` = 该目录下的文件个数（含 SKILL.md 本身）：目录列里的「体积/文件数」与
+      // 安装时要不要拓附属资源，都靠这个计数
+      files: blobs.filter(path => path.startsWith(`${item.pathInRepo}/`)).length,
+    })),
+    blobs,
     truncated: payload.truncated === true,
     dropped: skippedHidden,
   }
@@ -142,7 +150,8 @@ export const githubAdapter = {
     if (!got.ok) return { ok: false, reason: got.reason, message: got.message }
     const parsed = parseTree(got.value)
     if (!parsed.ok) return parsed
-    return { ok: true, via: 'tree', entries: parsed.entries, truncated: parsed.truncated, dropped: parsed.dropped }
+    // `blobs` 只给 tree 路（manifest 路没有文件清单）：安装时据此抓同目录附属资源
+    return { ok: true, via: 'tree', entries: parsed.entries, blobs: parsed.blobs, truncated: parsed.truncated, dropped: parsed.dropped }
   },
 
   /**

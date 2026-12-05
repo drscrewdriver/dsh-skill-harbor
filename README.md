@@ -4,7 +4,7 @@
 
 DSH 技能管理面板插件：**技能发现 / 遮蔽判定 / 审计 / 拖入安装 / 市场目录**。
 
-> 当前预发版本 `0.9.0-rc.0`：证据层、管理面、预算/审计、禁用语义（`.disabled/` 隔离）、拖入地址安装（link/copy）、统筹 Vault 收编均已落；市场线本期为**只读目录**（浏览/搜索/详情/审计预览），安装入口在 `0.9.0-rc.1`。
+> 当前预发版本 `0.9.0-rc.1`：证据层、管理面、预算/审计、禁用语义（`.disabled/` 隔离）、拖入地址安装（link/copy）、统筹 Vault 收编均已落；市场线已可**预览并安装**（两段式：preview 零写盘 + apply 落盘写台账）。
 
 ## 安装
 
@@ -20,7 +20,8 @@ dsh plugin --profile <name> add dsh-skill-harbor
 | `0.7.0` | 拖入地址 → 链接/复制（preview/apply/history + 面板拖入区）+ **禁用语义修正**（入口 move 进 `<root>/.disabled/`，不再是改名假禁用） | ✅ 已发布 |
 | `0.8.0-rc.x` | 统筹技能库（Vault）：tier 目录表 + 只读矩阵 + 收编 preview/apply/rollback | 预发（未进 npm） |
 | `0.9.0-rc.0` | **市场目录**：适配器（GitHub manifest/tree）+ 聚合去重 + 24h 缓存 + `/market/catalog`、`/market/item` + 面板「市场」tab（只读浏览） | 预发 |
-| `0.9.0-rc.1+` | 市场预览/安装/台账 → 更新/卸载/长任务 → 第三方目录（可整版跳过） | 规划中（逐版 tag/Release/npm publish 见 `docs/plans/skill-harbor-market/version-ladder.md`） |
+| `0.9.0-rc.1` | **市场安装**：安装内核抽取（drop/import/market 同入口）+ `installs.json` 台账（逐文件记账）+ `/market/install-preview`、`/market/install-apply`、`/market/installs` + 面板安装预览卡（自绘两步确认） | 预发 |
+| `0.9.0-rc.2+` | 市场更新检查 / 卸载 / 长任务 → 第三方目录（可整版跳过） | 规划中（逐版 tag/Release/npm publish 见 `docs/plans/skill-harbor-market/version-ladder.md`） |
 
 发布粒度：每个可独立自证的增量一个 rc，**逐版走一遍 tag + GitHub Release + npm publish**（不合并、不事后补号）。完整节点见 `docs/RELEASE-PLAN.md` 与 `docs/RELEASE.md`。
 
