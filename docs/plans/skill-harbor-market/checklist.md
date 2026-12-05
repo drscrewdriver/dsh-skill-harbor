@@ -48,4 +48,4 @@
 
 - [x] 真机 GUI（宿主无头 web 格）看过市场 tab：目录、预览卡、已装区、异步进度与卸载 ✅ 2026-12-06 0.2.2-rc.5:3095 全链过（截图 `.screenshots/gui-rc2-*.png`，逐条结论见 `findings.md` §10）
       · 判据：截图能对上后端字段，不允许「接口绿、界面空」——已满足（预览零写盘、`latest` 徽章、卸载 257ms 收敛三处都是界面侧直接读数）
-- [ ] **待修（GUI 独有发现）**：卸载上膛后按钮文案错显「确认安装」（`renderInstalls` 复用 `marketConfirmYes`），新增 `marketUninstallYes` 并换掉；顺带收干净已装区行首 `displayName`/`name` 重复显示
+- [x] **已修（GUI 独有发现，`0.9.0-rc.3`）**：卸载上膛后按钮文案错显「确认安装」（`renderInstalls` 复用 `marketConfirmYes`），新增 `marketUninstallYes` 并换掉；顺带收干净已装区行首 `displayName`/`name` 重复显示 —— ✅ 2026-12-06 真机复核通过（上膛态读「确认卸载」，行首名字 1 次）

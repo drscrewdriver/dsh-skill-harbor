@@ -134,3 +134,11 @@
    绕过：`.tempscript/gui-run.mjs` 取**尾条**横幅并以绝对 URL 传入。另：web 端有长连接，默认 10s 的 `loadEventFired` 预算必然吃红，需 `--timeout 30000`。
 3. 一次 20s 的「界面不收敛」观测（`gui-g1`）**不可复现**：同一操作重测 257ms 收敛，服务端逐端点计时全部 <30ms（uninstall 20ms / installs 20ms / catalog 6ms 命中）。
    该次红落在格子被外部重启的时间窗内，**判为取证污染，不记为产品缺陷**；若后续再见到，需要带着 `console` 与 `pid.json` 时间戳一起取证再下结论。
+
+### §10 追加（rc.3 复核当日，2026-12-06）
+
+- **`raw.githubusercontent.com` 对本机 ECONNRESET**（`api.github.com` 同期 200），市场线所有远程条目抓取因此 502 `fetch-failed` / `bundle-incomplete`。
+  这是外部网络侧，不是插件缺陷；插件按 rc.1 的判定**拒绝残缺落盘**（同一仓库先后三次失败卡在不同文件，正是「不静默降级」该有的表现）。
+- 文案复核因此改走**种台账**：`upsertInstall()` 造一条 `displayName === name`、带 `templates/note.txt` 的记录并落盘 → UI 读文案 → `/market/uninstall` 清干净。
+  边界要写清：**这只能作证 UI 文案与行首渲染，不能作证端到端安装**（端到端证据在 rc.2 那轮已取，见上表）。
+- 取证脚本沉淀在 `.tempscript/gui-*.json` / `gui-run.mjs`（取 start.log **尾条** token 横幅，绕开 `--farm` 取首条撞日志截断的坑）。
