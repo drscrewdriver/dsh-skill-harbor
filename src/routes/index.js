@@ -783,9 +783,12 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
   register('/drop/apply', ['POST'], drop.apply)
   register('/drop/history', ['GET'], drop.history)
 
-  // ---- 统筹 Vault：只读矩阵（0.8.0-rc.0，写接口在 rc.1/rc.2 接入）----
-  const vault = createVaultHandlers({ snapshot, config, logger }, deps.vault)
+  // ---- 统筹 Vault：只读矩阵（rc.0）+ 收编 preview/apply/rollback（rc.1）----
+  const vault = createVaultHandlers({ snapshot, config, logger, invalidate }, deps.vault)
   register('/vault/matrix', ['GET'], vault.matrix)
+  register('/vault/adopt/preview', ['POST'], vault.adoptPreview)
+  register('/vault/adopt/apply', ['POST'], vault.adoptApply)
+  register('/vault/adopt/rollback', ['POST'], vault.adoptRollback)
 
   return () => {
     if (watcherState !== null) {

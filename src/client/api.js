@@ -82,8 +82,11 @@ export const api = {
   dropPreviewPost: payload => request('/drop/preview', { method: 'POST', body: payload }),
   dropApply: body => request('/drop/apply', { method: 'POST', body }),
   dropHistory: limit => request(`/drop/history?limit=${limit ?? 20}`),
-  // 统筹 Vault：skill × agent 只读矩阵（0.8.0-rc.0）
+  // 统筹 Vault：skill × agent 只读矩阵（0.8.0-rc.0）+ 收编（rc.1）
   vaultMatrix: () => request('/vault/matrix'),
+  vaultAdoptPreview: body => request('/vault/adopt/preview', { method: 'POST', body: body ?? {} }),
+  vaultAdoptApply: body => request('/vault/adopt/apply', { method: 'POST', body }),
+  vaultAdoptRollback: runId => request('/vault/adopt/rollback', { method: 'POST', body: { runId } }),
 }
 
 /** 取某语言的字典，缺省回落 zh。 */

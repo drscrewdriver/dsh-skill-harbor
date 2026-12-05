@@ -1,4 +1,16 @@
 # Changelog
+## 0.8.0-rc.1 — 2026-12-05 · **收编（adopt）：tier 感知计划 + SSOT 链接豁免 + 事务回滚（预发）**
+
+> 「统筹技能库」计划 Phase 2。本版开始有写盘动作，但仅限 `confirm:true` 的 apply 路径；preview 零写盘由单测钉死。
+
+**新增**
+- `src/vault/ssot.js`：`resolveSsot`（config 优先/环境变量回落）+ `slugifyName`（kebab 归一，中文剥空走确定性回落）+ `dedupeSlug` + `decideAdopt` 三策略（rank/rename/skip，败者不静默删）。
+- `src/vault/ssot-link.js`：**SSOT 建链豁免**（修 rc.0 前发现的硬冲突：原 `validateLinkTarget` 拒绝一切扫描根内目标，而 SSOT 恰是 user-agents 根）。只开 user-agents 一个口子：非 SSOT 根内目标照拒 `target-inside-root`；自指双守卫（target-contains-link / link-inside-ssot）不松；同名拒/建后自检失败回滚/目标零写入沿用。
+- `src/vault/migrate.js`：`planAdopt()` 纯函数 dry-run（逐条 tier 动作列：T1 免影子 / T3 link / T4 copy / T2 用户级 link + `AI.skills.enableAgentsDir` 未确认出 warn/unknown check；SSOT 同名行只报不搬）；`applyAdopt()` 逐条 备份→移入→回留影子，失败整链回滚（删影走 `removeLink` 防跟随 junction）；`rollback(runId)` 按 manifest 逆序还原，备份落 `$DSH_HOME/skill-harbor/backups/`（不进 SSOT）。
+- 路由：`POST /vault/adopt/preview|apply|rollback`（apply 需 `confirm:true`，服务端重算计划防篡改；非法 policy 400 / 缺 confirm 409 / manifest 缺失 404）；客户端 `vaultAdoptPreview/Apply/Rollback`。
+
+**测试**：242 → 262 全绿（+20：slug/决策/计划/真盘豁免四闸/事务回滚/状态码）。真机验收（从 `~/.codebuddy/skills` 收编一条再还原 + CodeBuddy `/skills` 仍列出）为 rc.1 装机后复验项。
+
 ## 0.8.0-rc.0 — 2026-12-05 · **统筹 Vault：支持级目录表 + 只读矩阵（预发）**
 
 > 「统筹技能库」计划 Phase 1。判定基线：逐家源码/asar/运行态取证的支持级分析（T1 免影子 / T2 验开关 / T3 link / T4 copy-only），不照抄第三方目录表。
