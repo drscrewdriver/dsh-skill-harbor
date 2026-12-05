@@ -81,3 +81,14 @@
 | §6「冲突取较新 `commitSha`」 | 改为「较近 `fetchedAt` 胜，同值按 `sourceId` 字典序」 | sha 之间没有可比时间序，要判先后必须逐条再打一次 `commits/{sha}`；首版零额外请求优先，败者完整留在 `alsoFrom` 里不丢信息 |
 | `CatalogEntry.auditVerdict: "pass\|warn\|fail"` | 沿用全插件四值 `ok\|warn\|fail\|unknown` | 与 drop/审计一条线共用 `auditSkillText` 输出，改档位词就是两套口径分叉（P1 类风险） |
 | spec 「`/market/*` 四个 handler 迁入 `routes/market.js`」 | rc.0 只新增 `catalog`/`item`，旧四个暂留 `routes/index.js` | 本版要求「无行为变更」，搬迁会掺入无关 diff；rc.1 做 preview/apply 时一并迁 |
+
+---
+
+## 8. 实现期勘误（`0.9.0-rc.1` 落地时回填，2026-12-06）
+
+| 纸面/首版做法 | 实现结论 | 证据与理由 |
+|---|---|---|
+| 首版实现（spec 未要求，属自加的宽松降级）：`install-preview` 抓不到附属清单时「跳过并警告」 | **只有 manifest 源才降级**；列目录失败或单个附属资源抓取失败一律拒预览（502 / `bundle-incomplete`） | 真机冒烟（`anthropics/skills`@`c82f95bc9d`，GitHub 未认证 60 req/h）同一条目两次跑出不同 `willWrite`（2 文件 / 1 文件），残缺模板包照样「安装成功」并记账。单测全注入桩，永远不触发该分支 —— 已补 2 条回归用例（`state.fail` 注 502） |
+| 预览警告文案「安装将按 slug 落名」 | 改为「建议 slug」 | drop / import 传 `slug:false`，非合规名是**拒装**而不是改名；原措辞对这两条路是假承诺。市场路径的改名事实由 `entry.renamed`+`finalName` 单独上桌 |
+| 面板：装过的条目仍给可点的预览按钮 | 台账命中即锁住按钮 + tooltip 说明 | apply 侧同名必 409（放置闸），可点即死路；「更新」属 rc.2 |
+| `installed.stale=true` 是否可以自动改盘 | 只提示不改盘 | 更新需要用户确认（rc.2 的 update-check 才做），市场线不做静默写入 |
