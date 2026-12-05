@@ -57,8 +57,8 @@
       · 验证：取消后目标根无该条目 + 台账零残留 ✅（市场路径不落临时目录，取消发生在抓取阶段之间 → 零字节写盘，见 findings §9 的路径与措辞调整）；槽位满 429 `too-many-jobs` 且不半开任务
 - [x] task_3.4: 卸载/异步安装收尾后 `invalidate()` + 面板刷新（`update-check` 只读，**不** invalidate）
       · 验证：单测计 `invalidate()` 次数（安装 1 / 卸载 1 / 取消 0）；面板卸载与安装收尾都 `await load()` 重拉目录 + 台账两侧；真机 `invalidate` 累计 2
-- [x] task_3.5: 收口 `0.9.0-rc.2`：版本 + CHANGELOG + `check-release` + tag `v0.9.0-rc.2`（push 见下）
-      · 验证：npm `rc=0.9.0-rc.2`；Release Pre-release；三件套终态写回 `version-ladder.md` §7（本地已 tag，push 待确认）
+- [x] task_3.5: 收口 `0.9.0-rc.2`：版本 + CHANGELOG + `check-release` + tag `v0.9.0-rc.2` + push（已推，三件套终态见 `version-ladder.md` §7）
+      · 验证：npm `rc=0.9.0-rc.2` ✅；Release Pre-release ✅；三件套终态已写回 `version-ladder.md` §7（2026-12-06 实机复读）
 
 ## Phase 4: 第三方目录（可选，`0.9.0-rc.3`；无真实需求则整版跳过不占号）
 - [ ] task_4.1: `src/market/registry.js` — 第三方目录适配器（SkillHub/ClawHub/ModelScope），字段缺失即丢
