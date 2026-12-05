@@ -60,6 +60,11 @@
 - [x] task_3.5: 收口 `0.9.0-rc.2`：版本 + CHANGELOG + `check-release` + tag `v0.9.0-rc.2` + push（已推，三件套终态见 `version-ladder.md` §7）
       · 验证：npm `rc=0.9.0-rc.2` ✅；Release Pre-release ✅；三件套终态已写回 `version-ladder.md` §7（2026-12-06 实机复读）
 
+- [ ] task_3.6: **GUI 取证后续**（0.9.0-rc.3 或随晋级版一并做）
+      · `src/client/market.js` `renderInstalls`：卸载上膛后的按钮文案从 `marketConfirmYes` 换成新键 `marketUninstallYes`（10 语补齐），并把 `tests/market-panel.test.mjs` 里钉住旧文案的断言一起改
+      · 已装区行首 `displayName` 与 `name` 相同时只显示一次（现在读成「algorithmic-art algorithmic-art @ …」）
+      · 验证：无头 web 格重跑 `.tempscript/gui-f1-uninstall-arm.json`，上膛态按钮文案必须是「确认卸载」
+
 ## Phase 4: 第三方目录（可选，`0.9.0-rc.3`；无真实需求则整版跳过不占号）
 - [ ] task_4.1: `src/market/registry.js` — 第三方目录适配器（SkillHub/ClawHub/ModelScope），字段缺失即丢
       · 验证：mock 三个目录响应，缺字段条目不出现在 catalog

@@ -104,3 +104,33 @@
 | checklist：「上游推进但 fingerprint 未变 → 标 up-to-date」 | 新鲜度判据是 **commitSha**（前缀比），`fingerprint`/`modified` 只表示**本地被编辑** | sha 是「上游有没有新提交」的唯一权威；frontmatter fingerprint 相同不代表 sha 相同（改别的文件也会推 sha）。真机实测：源钉 `c82f95bc9d`、API 返 `c82f95bc9d4671…`，串比误报「可更新」→ 新增 `sameCommitSha`（<7 位不放行） |
 | 卸载 = 删目录 | 按台账 `files[]` 逐条删；被改过的默认保留；缺清单宁可不删 | 只有 sha 的台账无法区分「我们写的」与「用户手写的」，整目录删会带走用户文件（`installs.js` 头注的原始动机）。真机复测：带 `templates/` 的技能卸完留空壳 → 补「自底向上清空目录」，复测 `dirRemoved=true` |
 | 禁用同闸只在 apply 生效 | `previewSkillInstall` 也查 `.disabled/` 四键 → 预览即 409 `name-disabled` | 让用户走完确认才收到拒答是假通过；闸提到预览期，apply 仍保留同一判（纵深防御不撤） |
+
+---
+
+## 10. 真机 GUI 取证（0.9.0-rc.2，2026-12-06，host-farm 无头 web 格 0.2.2-rc.5:3095）
+
+取证通道：`_tools/browser-probe.mjs`（零依赖裸 CDP）+ `dsh-skill-harbor/.tempscript/gui-*.json` 断言集。
+内置 Browser 子代理这次不可用（`Notification handler already registered … cdpProxy.event`，通道层故障），改走仓内探针，反而拿到可复跑的断言。
+
+**逐条实测结论**（截图见 `e:/test/rewrite-agently/.screenshots/gui-rc2-*.png`）：
+
+| 面 | 结果 |
+|---|---|
+| 面板挂载 | 插件详情页配置区一份实例（`.dshh-mount`=1），tab 条 `总览/审计/预算/市场` 齐全，console 无致命 |
+| 目录 | 20 行，`详情` + `安装预览` 双按钮，状态行「条目: 20 · 来源: 1 · 缓存: 14m」 |
+| 搜索 | 子串过滤生效（20 → 9，`pdf/xlsx` 因描述含 "charts" 命中，符合「搜名字或描述」口径） |
+| 详情 | `academy-guide` 的 SKILL.md 正文渲染出来 |
+| 预览 | 4 文件 + `warnings=[]` + `确认安装/取消`；**盘上前后零变化**（`skills` 目录都还没被创建）—— 零写盘铁律在真机成立 |
+| 异步安装 | 进度行「安装进行中」与「取消安装」按钮都出现过；收尾后已装区 1 行 + 「安装完成」，目录行徽章 `ok/20KB/已安装` 且预览按钮**禁用** |
+| 检查更新 | 按钮先变「检查中…」并禁用，徽章最终是 **`latest`**（不是「可更新到」）—— `sameCommitSha` 那条真机修正在 UI 上钉死 |
+| 卸载 | 两步生效；盘上连 `templates/` 子目录一起删净（`skills` 根为空）、台账 `installs: []`；界面 **257ms** 收敛（已装区空 + 目录行预览按钮恢复可用） |
+
+**GUI 独有的缺陷（单测/HTTP 冒烟都盖不到）**
+
+1. **卸载上膛后按钮文案是「确认安装」**（`renderInstalls` 复用了 `marketConfirmYes`），tooltip 才是「再点一次确认卸载」。
+   面板测试当初断言的就是「等于 `t.marketConfirmYes`」，所以测试是**把 bug 钉死了**（契约测试钉住缺陷的又一例）。
+   修法：新增 `marketUninstallYes`（10 语）并把该处文案换掉；顺带把已装区行首 `displayName` 与 `name` 重复显示（「algorithmic-art algorithmic-art @ …」）一并收干净。
+2. 取证环境注记：该保留格在取证期间被**另一个会话重启**（pid 53824 → 56404），`browser-probe --farm` 取 start.log 里**首个** token match，正好撞上日志被 `'w'` 截断的窗口 → 报「找不到 token URL」。
+   绕过：`.tempscript/gui-run.mjs` 取**尾条**横幅并以绝对 URL 传入。另：web 端有长连接，默认 10s 的 `loadEventFired` 预算必然吃红，需 `--timeout 30000`。
+3. 一次 20s 的「界面不收敛」观测（`gui-g1`）**不可复现**：同一操作重测 257ms 收敛，服务端逐端点计时全部 <30ms（uninstall 20ms / installs 20ms / catalog 6ms 命中）。
+   该次红落在格子被外部重启的时间窗内，**判为取证污染，不记为产品缺陷**；若后续再见到，需要带着 `console` 与 `pid.json` 时间戳一起取证再下结论。
