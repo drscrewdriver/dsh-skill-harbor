@@ -416,6 +416,7 @@ export function createMarketSection(options = {}) {
   
     const rows = state.installs.map(record => {
       const name = String(record.name ?? '')
+      const shown = record.displayName || name
       const upd = state.updates[name.toLowerCase()]
       const badges = [mk('span', { className: 'dshh-state', text: record.mode ?? 'copy' })]
       if (record.orphan === true) badges.push(mk('span', { className: 'dshh-state dshh-state-fail', text: 'orphan' }))
@@ -428,7 +429,9 @@ export function createMarketSection(options = {}) {
       const actions = mk('div', { className: 'dshh-mkt-actions' }, [
         mk('button', {
           className: `dshh-btn ${armed ? 'dshh-btn-primary' : ''}`.trim(),
-          text: armed ? (t.marketConfirmYes || 'confirm') : (t.marketUninstall || 'uninstall'),
+          // 上膛态必须说「确认卸载」：复用 marketConfirmYes（「确认安装」）会把一个删除动作
+          // 标成安装，真机 GUI 才看出来（单测当初恰好把这句钉进了断言）
+          text: armed ? (t.marketUninstallYes || 'confirm removal') : (t.marketUninstall || 'uninstall'),
           title: armed ? (t.marketUninstallArm || '') : '',
           onClick: () => uninstallOne(record),
         }),
@@ -437,8 +440,10 @@ export function createMarketSection(options = {}) {
   
       return mk('div', { className: 'dshh-market-row' }, [
         mk('div', { className: 'dshh-market-name' }, [
-          mk('strong', { text: record.displayName || name }),
-          mk('span', { className: 'dshh-dup-meta', text: ` ${name} @ ${record.sourceLabel || record.sourceId || ''} · ${record.targetRoot ?? ''}` }),
+          mk('strong', { text: shown }),
+          // 台账里 displayName 常常就等于 name（仓库目录名即技能名），重复显示会读成
+          // 「algorithmic-art algorithmic-art @ …」；同名时只留一份
+          mk('span', { className: 'dshh-dup-meta', text: ' ' + [shown === name ? null : name, `@ ${record.sourceLabel || record.sourceId || ''}`, `· ${record.targetRoot ?? ''}`].filter(x => x !== null).join(' ') }),
         ]),
         mk('div', { className: 'dshh-market-badges' }, badges),
         actions,

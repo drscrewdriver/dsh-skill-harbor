@@ -1,4 +1,19 @@
 # Changelog
+## 0.9.0-rc.3 — 2026-12-06 · **卸载按钮文案修正 + 台账行首去重（预发）**
+
+> 真机 GUI 取证（host-farm 无头 web 格 `0.2.2-rc.5`）抓出的两处**界面侧**问题。本版不含任何后端、路由或数据面改动——功能面零变更，只是把话说对。
+
+**修**
+- `src/client/market.js` `renderInstalls`：卸载上膛后的按钮文案从 `marketConfirmYes`（「确认安装」）换成新键 **`marketUninstallYes`**（「确认卸载」，10 语补齐）。一个删除动作被标成「确认安装」是实打实的误导；tooltip 一直写对了，但没人会为了看提示悬停等那一下。
+- 已装区行首：`displayName === name` 时不再把名字念两遍（原先读成「algorithmic-art algorithmic-art @ anthropics/skills · user-dsh」）。显示名与目录名**不同**时仍保留目录名做对照，那才是这行的信息量。
+
+**为什么 330/352 例单测没拦住**
+`tests/market-panel.test.mjs` 当初断言的是「上膛后按钮文本 == `t.marketConfirmYes`」——测试把真实缺陷钉成了契约（契约测试钉住 bug 的又一例，与 rc.1 的 disabled 占位同理）。本次连同断言一起改，并补一条同名去重回归例。
+
+**测试**：352 → **353 全绿**（+1：`tests/market-panel.test.mjs`「台账区：displayName 与 name 同名时行首不重复显示」；另把上膛态断言改成 `marketUninstallYes`）。
+
+**真机复核**：无头 web 格重跑 `.tempscript/gui-f1-uninstall-arm.json`，上膛态按钮文案必须是「确认卸载」，见 `docs/plans/skill-harbor-market/version-ladder.md` §7。
+
 ## 0.9.0-rc.2 — 2026-12-06 · **市场更新检查 / 按台账卸载 / 长任务与取消（预发）**
 
 > 「skill-harbor 市场线」Phase 3（tasks 3.1–3.4）。本版新增两条写盘路径（卸载、异步安装收尾），全部走 `invalidate()`；`update-check` 全程只读，由单测与真机 mtime 对照双重钉死。

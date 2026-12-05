@@ -246,10 +246,31 @@ test('台账区：空表给空态文案，有记录渲染 mode 徽章与卸载�
 
   const again = box.children.find(n => n.className === 'dshh-market-row').children
     .find(n => n.className === 'dshh-mkt-actions').children.filter(n => n.tagName === 'button')[0]
-  assert.equal(again.textContent, dict('zh').marketConfirmYes, '上膛后按钮换成「确认」')
+  assert.equal(again.textContent, dict('zh').marketUninstallYes, '上膛后要说「确认卸载」——曾复用 marketConfirmYes 把删除动作标成安装（真机 GUI 发现）')
   await click(again)
   assert.deepEqual(findCall(h, 'uninstall')[0], { kind: 'uninstall', name: 'foo', sourceId: 'ab12cd34ef56ab78' })
   assert.equal(findCall(h, 'catalog').length, 2, '卸载后重拉一次目录（两侧必须一致）')
+  INSTALLED = []
+})
+
+test('台账区：displayName 与 name 同名时行首不重复显示', async () => {
+  INSTALLED = [{ name: 'algorithmic-art', displayName: 'algorithmic-art', sourceLabel: 'anthropics/skills', sourceId: 'ab12cd34ef56ab78', mode: 'copy', targetRoot: 'user-dsh', orphan: false, modifiedCount: 0 }]
+  const h = harness(OK_PAYLOAD)
+  await h.section.load()
+  const row = h.section.node.children.find(n => n.className === 'dshh-market-installs').children
+    .find(n => n.className === 'dshh-market-row')
+  const meta = row.children.find(n => n.className === 'dshh-market-name').children
+    .find(n => n.className === 'dshh-dup-meta')
+  assert.equal(meta.textContent.split('algorithmic-art').length - 1, 0, `同名不该在 meta 里再念一遍，实读=${meta.textContent}`)
+  assert.ok(meta.textContent.includes('@ anthropics/skills') && meta.textContent.includes('· user-dsh'), '来源与落点仍要说全')
+
+  INSTALLED = [{ name: 'foo', displayName: 'Foo', sourceLabel: 'acme/skills', sourceId: 'ab12cd34ef56ab78', mode: 'copy', targetRoot: 'user-dsh', orphan: false, modifiedCount: 0 }]
+  const h2 = harness(OK_PAYLOAD)
+  await h2.section.load()
+  const meta2 = h2.section.node.children.find(n => n.className === 'dshh-market-installs').children
+    .find(n => n.className === 'dshh-market-row').children.find(n => n.className === 'dshh-market-name').children
+    .find(n => n.className === 'dshh-dup-meta')
+  assert.ok(meta2.textContent.includes('foo'), '显示名与目录名不同时保留目录名做对照')
   INSTALLED = []
 })
 
