@@ -137,6 +137,27 @@ test('集成：GET /settings 返回默认偏好', async () => {
   }
 })
 
+test('集成：市场只读面（`0.9.0-rc.0`）——catalog 空表 200 / item 未知源 404 / POST 405', async () => {
+  const harness = makeHarness()
+  const base = await harness.listen()
+  try {
+    const catalog = await fetch(`${base}${ROUTE_PREFIX}/market/catalog`)
+    assert.equal(catalog.status, 200)
+    const payload = await catalog.json()
+    assert.ok(Array.isArray(payload.entries), '未登记源时给空表而非报错')
+    assert.ok(Array.isArray(payload.sources))
+
+    const item = await fetch(`${base}${ROUTE_PREFIX}/market/item?sourceId=${'ab'.repeat(8)}&name=foo`)
+    assert.equal(item.status, 404)
+    assert.equal((await item.json()).error, 'source-not-found')
+
+    const wrong = await fetch(`${base}${ROUTE_PREFIX}/market/catalog`, { method: 'POST', headers: { [CSRF_HEADER]: '1' } })
+    assert.equal(wrong.status, 405, '只读路由不接受写方法')
+  } finally {
+    await harness.close()
+  }
+})
+
 test('集成：POST 缺 CSRF 头 → 403', async () => {
   const harness = makeHarness()
   const base = await harness.listen()

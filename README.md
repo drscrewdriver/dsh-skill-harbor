@@ -2,37 +2,41 @@
 
 [![npm](https://img.shields.io/npm/v/dsh-skill-harbor)](https://www.npmjs.com/package/dsh-skill-harbor)
 
-DSH 技能管理面板插件：**技能发现 / 遮蔽判定 / 审计 / 市场管理**。
+DSH 技能管理面板插件：**技能发现 / 遮蔽判定 / 审计 / 拖入安装 / 市场目录**。
 
-> 当前版本 `0.0.1` = **基础骨架**（宿主半 + 客户端半 + 清单 + 构建脚本），业务逻辑按计划分阶段落地。
+> 当前预发版本 `0.9.0-rc.0`：证据层、管理面、预算/审计、禁用语义（`.disabled/` 隔离）、拖入地址安装（link/copy）、统筹 Vault 收编均已落；市场线本期为**只读目录**（浏览/搜索/详情/审计预览），安装入口在 `0.9.0-rc.1`。
 
 ## 安装
 
 ```bash
-dsh plugin --profile <name> add dsh-skill-harbor@0.0.1
+dsh plugin --profile <name> add dsh-skill-harbor
 ```
 
 ## 版本线
 
 | 版本 | 内容 | 状态 |
 |---|---|---|
-| `0.0.1` | 基础骨架 | ✅ 已发布 |
-| `0.1.0` | Phase 1 证据层（根枚举 / frontmatter / observe / shadow / provider） | 规划中 |
-| `0.2.0` | Phase 2 本地管理（路由闸 / 列表 / 写 / 导入） | 规划中 |
-| `0.3.0` | Phase 3 预算与审计 = **MVP** | 规划中 |
-| `0.4.0` | Phase 4 市场（不进 MVP） | 规划中 |
+| `0.6.x` | 证据层 + 本地管理 + 预算/审计 + 链接技能删除与设置侧栏节 | ✅ 已发布 |
+| `0.7.0` | 拖入地址 → 链接/复制（preview/apply/history + 面板拖入区）+ **禁用语义修正**（入口 move 进 `<root>/.disabled/`，不再是改名假禁用） | ✅ 已发布 |
+| `0.8.0-rc.x` | 统筹技能库（Vault）：tier 目录表 + 只读矩阵 + 收编 preview/apply/rollback | 预发（未进 npm） |
+| `0.9.0-rc.0` | **市场目录**：适配器（GitHub manifest/tree）+ 聚合去重 + 24h 缓存 + `/market/catalog`、`/market/item` + 面板「市场」tab（只读浏览） | 预发 |
+| `0.9.0-rc.1+` | 市场预览/安装/台账 → 更新/卸载/长任务 → 第三方目录（可整版跳过） | 规划中（逐版 tag/Release/npm publish 见 `docs/plans/skill-harbor-market/version-ladder.md`） |
 
-发布粒度：每 Phase 一个中版本，每 task 一次 rc。完整 26 个版本节点的拆解见 `docs/plans/dsh-skill-harbor/tasks.md`。
+发布粒度：每个可独立自证的增量一个 rc，**逐版走一遍 tag + GitHub Release + npm publish**（不合并、不事后补号）。完整节点见 `docs/RELEASE-PLAN.md` 与 `docs/RELEASE.md`。
 
 ## 结构
 
 ```
 src/index.js        宿主半（apply(ctx, config)）
 src/client.js       客户端半（__ModuleLoader__ 注册，id = 包名）
+src/collect/        根枚举 / 观测 / 遮蔽 / 禁用隔离 / 建链 / tier 目录表
+src/routes/         HTTP 面（统一前缀 + 信任闸 + CSRF 头）
+src/market/         源模型 / 抓取 / zip / 安装 / 适配器 / 目录 / 缓存
+src/vault/          统筹技能库：SSOT / 收编计划与事务
 scripts/build.mjs   零依赖构建 → lib/
 cordis.patch.yml    bundle patch（dsh plugin add 自动挂载）
 dsh.plugin.json     DSH 插件清单
-docs/plans/         规划文档（spec / tasks / checklist / findings）
+docs/               RELEASE.md / RELEASE-PLAN.md / plans/
 ```
 
 ## 背景

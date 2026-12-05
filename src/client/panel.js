@@ -7,6 +7,7 @@
 import { api, dict } from './api.js'
 import { FILE_STATE_LABEL } from './labels.js'
 import { createDropzone } from './dropzone.js'
+import { createMarketSection } from './market.js'
 
 // 分号必须有：下一行以 (function () { 开头，没有分号时 ASI 不会断句，
 // 解析成 'dsh-skill-harbor-style'(function(){...})() —— 直接
@@ -247,6 +248,17 @@ function injectStyles() {
     .dshh-drop-warns { margin: 4px 0; padding-left: 18px; color: #ff9800; }
     .dshh-drop-msg { min-height: 16px; font-size: 12px; opacity: 0.85; }
     .dshh-btn-primary { border-color: #2196f3; color: #2196f3; }
+    .dshh-market { display: flex; flex-direction: column; gap: 10px; }
+    .dshh-market .dshh-input, .dshh-market .dshh-select { padding: 4px 8px; border-radius: 4px; border: 1px solid var(--dsw-alias-border, #3336); background: var(--dsw-alias-surface, transparent); color: inherit; }
+    .dshh-market-status { font-size: 11px; opacity: 0.7; }
+    .dshh-market-list { display: flex; flex-direction: column; gap: 6px; }
+    .dshh-market-row { border: 1px solid var(--dsw-alias-border, #3334); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+    .dshh-market-name { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+    .dshh-market-badges { display: flex; gap: 4px; flex-wrap: wrap; }
+    .dshh-market-desc { font-size: 12px; opacity: 0.8; }
+    .dshh-market-detail { border: 1px solid var(--dsw-alias-border, #3334); border-radius: 6px; padding: 8px; }
+    .dshh-market-body { max-height: 320px; overflow: auto; white-space: pre-wrap; font-size: 11px; margin: 0; }
+    .dshh-state-unknown { background: var(--dsw-alias-surface, #9e9e9e33); color: var(--dsw-alias-text-secondary, #9e9e9e); }
   `
   document.head.appendChild(style)
 }
@@ -283,11 +295,15 @@ export function createPanel(options = {}) {
   const body = el('div', {})
   // 拖入区（rc.3）：挂在 overview 顶部；refresh 为函数声明，提升可用
   const dropzone = createDropzone({ api, t, refresh })
+  // 市场区（`0.9.0-rc.0`）：只读目录浏览，首次切到该 tab 时才拉
+  const market = createMarketSection({ api, t })
+  let marketLoaded = false
 
   const tabs = [
     ['overview', t.tabOverview],
     ['audit', t.tabAudit],
     ['budget', t.tabBudget],
+    ['market', t.tabMarket],
   ]
 
   function renderTabs() {
@@ -593,7 +609,10 @@ export function createPanel(options = {}) {
     renderTabs()
     body.replaceChildren(
       state.error !== null ? el('div', { className: 'dshh-empty', text: state.error }) : el('span', {}),
-      tab === 'overview' ? renderOverview() : tab === 'audit' ? renderAudit() : renderBudget(),
+      tab === 'overview' ? renderOverview()
+        : tab === 'audit' ? renderAudit()
+        : tab === 'budget' ? renderBudget()
+        : market.node,
     )
   }
 
@@ -613,6 +632,12 @@ export function createPanel(options = {}) {
         state.totals = data.totals
       } else if (tab === 'audit') {
         state.audit = await api.audit()
+      } else if (tab === 'market') {
+        // 市场区自管内部状态；首次进入才拉（缓存命中时后端零网络）
+        if (!marketLoaded) {
+          marketLoaded = true
+          await market.load()
+        }
       } else {
         state.budget = await api.budget()
       }

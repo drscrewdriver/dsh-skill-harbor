@@ -110,6 +110,19 @@ const zh = {
   dropNoSkillMd: 'File 树里没有找到 SKILL.md',
   dropMultiRoot: '请一次拖入单个文件夹或 zip',
   dropFileTooLarge: '文件过大或类型不支持（仅 zip）',
+  /* market (0.9.0-rc.0) */
+  tabMarket: '市场',
+  marketSearch: '搜索技能名或描述',
+  marketSourceAll: '全部来源',
+  marketSource: '来源',
+  marketRefresh: '刷新',
+  marketEntries: '条目',
+  marketCacheAge: '缓存',
+  marketEmpty: '没有匹配的条目，或尚未添加仓库源',
+  marketNameInvalid: '名称不合规',
+  marketDetails: '详情',
+  marketInstall: '安装',
+  marketInstallSoon: '安装入口将在下个版本开放',
 }
 
 const en = {
@@ -216,6 +229,19 @@ const en = {
   dropNoSkillMd: 'No SKILL.md found in the file tree',
   dropMultiRoot: 'Drop a single folder or zip at a time',
   dropFileTooLarge: 'File too large or unsupported type (zip only)',
+  /* market (0.9.0-rc.0) */
+  tabMarket: 'Market',
+  marketSearch: 'Search skill name or description',
+  marketSourceAll: 'All sources',
+  marketSource: 'Source',
+  marketRefresh: 'Refresh',
+  marketEntries: 'Entries',
+  marketCacheAge: 'Cache',
+  marketEmpty: 'No matching entries, or no repository source added yet',
+  marketNameInvalid: 'Invalid name',
+  marketDetails: 'Details',
+  marketInstall: 'Install',
+  marketInstallSoon: 'Install opens in the next build',
 }
 
 const ja = {
@@ -322,6 +348,19 @@ const ja = {
   dropNoSkillMd: 'ファイルツリーに SKILL.md がありません',
   dropMultiRoot: 'フォルダまたは zip は一度に 1 件でお願いします',
   dropFileTooLarge: 'ファイルが大きすぎるか未対応です（zip のみ）',
+  /* market (0.9.0-rc.0) */
+  tabMarket: 'マーケット',
+  marketSearch: 'スキル名または説明を検索',
+  marketSourceAll: 'すべてのソース',
+  marketSource: 'ソース',
+  marketRefresh: '更新',
+  marketEntries: '件数',
+  marketCacheAge: 'キャッシュ',
+  marketEmpty: '一致する項目がありません（リポジトリソース未追加の可能性）',
+  marketNameInvalid: '名前が不正',
+  marketDetails: '詳細',
+  marketInstall: 'インストール',
+  marketInstallSoon: 'インストールは次のビルドで公開',
 }
 
 const ko = {
@@ -428,6 +467,19 @@ const ko = {
   dropNoSkillMd: '파일 트리에 SKILL.md가 없습니다',
   dropMultiRoot: '폴더 또는 zip은 한 번에 하나씩 넣어 주세요',
   dropFileTooLarge: '파일이 너무 크거나 지원되지 않습니다(zip만)',
+  /* market (0.9.0-rc.0) */
+  tabMarket: '마켓',
+  marketSearch: '스킬 이름 또는 설명 검색',
+  marketSourceAll: '모든 소스',
+  marketSource: '소스',
+  marketRefresh: '새로 고침',
+  marketEntries: '항목',
+  marketCacheAge: '캐시',
+  marketEmpty: '일치하는 항목이 없거나 저장소 소스가 추가되지 않음',
+  marketNameInvalid: '이름 규칙 위반',
+  marketDetails: '세부 정보',
+  marketInstall: '설치',
+  marketInstallSoon: '설치는 다음 빌드에서 열립니다',
 }
 
 const fr = {
@@ -534,6 +586,19 @@ const fr = {
   dropNoSkillMd: 'Aucun SKILL.md dans l’arborescence',
   dropMultiRoot: 'Déposez un seul dossier ou zip à la fois',
   dropFileTooLarge: 'Fichier trop volumineux ou non pris en charge (zip uniquement)',
+  /* market (0.9.0-rc.0) */
+  tabMarket: 'Marché',
+  marketSearch: 'Rechercher un nom ou une description',
+  marketSourceAll: 'Toutes les sources',
+  marketSource: 'Source',
+  marketRefresh: 'Actualiser',
+  marketEntries: 'Entrées',
+  marketCacheAge: 'Cache',
+  marketEmpty: 'Aucune entrée correspondante, ou aucune source ajoutée',
+  marketNameInvalid: 'Nom invalide',
+  marketDetails: 'Détails',
+  marketInstall: 'Installer',
+  marketInstallSoon: 'Installation disponible à la prochaine version',
 }
 
 const de = {
@@ -640,6 +705,19 @@ const de = {
   dropNoSkillMd: 'Keine SKILL.md im Dateibaum gefunden',
   dropMultiRoot: 'Bitte nur einen Ordner oder ein Zip gleichzeitig ablegen',
   dropFileTooLarge: 'Datei zu groß oder Typ nicht unterstützt (nur Zip)',
+  /* market (0.9.0-rc.0) */
+  tabMarket: 'Markt',
+  marketSearch: 'Skill-Name oder Beschreibung suchen',
+  marketSourceAll: 'Alle Quellen',
+  marketSource: 'Quelle',
+  marketRefresh: 'Aktualisieren',
+  marketEntries: 'Einträge',
+  marketCacheAge: 'Cache',
+  marketEmpty: 'Keine Treffer — oder noch keine Quelle hinzugefügt',
+  marketNameInvalid: 'Ungültiger Name',
+  marketDetails: 'Details',
+  marketInstall: 'Installieren',
+  marketInstallSoon: 'Installation folgt im nächsten Build',
 }
 
 const it = {
@@ -746,6 +824,19 @@ const it = {
   dropNoSkillMd: 'Nessun SKILL.md nell’albero dei file',
   dropMultiRoot: 'Trascina una sola cartella o zip alla volta',
   dropFileTooLarge: 'File troppo grande o tipo non supportato (solo zip)',
+  /* market (0.9.0-rc.0) */
+  tabMarket: 'Mercato',
+  marketSearch: 'Cerca nome o descrizione',
+  marketSourceAll: 'Tutte le fonti',
+  marketSource: 'Fonte',
+  marketRefresh: 'Aggiorna',
+  marketEntries: 'Voci',
+  marketCacheAge: 'Cache',
+  marketEmpty: 'Nessuna voce corrispondente o nessuna fonte aggiunta',
+  marketNameInvalid: 'Nome non valido',
+  marketDetails: 'Dettagli',
+  marketInstall: 'Installa',
+  marketInstallSoon: 'Installa nella prossima build',
 }
 
 const ru = {
@@ -852,6 +943,19 @@ const ru = {
   dropNoSkillMd: 'В дереве файлов нет SKILL.md',
   dropMultiRoot: 'Перетаскивайте по одной папке или zip-архиву',
   dropFileTooLarge: 'Файл слишком большой или тип не поддерживается (только zip)',
+  /* market (0.9.0-rc.0) */
+  tabMarket: 'Маркет',
+  marketSearch: 'Поиск по имени или описанию',
+  marketSourceAll: 'Все источники',
+  marketSource: 'Источник',
+  marketRefresh: 'Обновить',
+  marketEntries: 'Записи',
+  marketCacheAge: 'Кэш',
+  marketEmpty: 'Нет совпадений или источник ещё не добавлен',
+  marketNameInvalid: 'Некорректное имя',
+  marketDetails: 'Подробнее',
+  marketInstall: 'Установить',
+  marketInstallSoon: 'Установка откроется в следующей сборке',
 }
 
 const es = {
@@ -958,6 +1062,19 @@ const es = {
   dropNoSkillMd: 'No se encontró SKILL.md en el árbol de archivos',
   dropMultiRoot: 'Suelta una sola carpeta o zip a la vez',
   dropFileTooLarge: 'Archivo demasiado grande o tipo no admitido (solo zip)',
+  /* market (0.9.0-rc.0) */
+  tabMarket: 'Mercado',
+  marketSearch: 'Buscar por nombre o descripción',
+  marketSourceAll: 'Todas las fuentes',
+  marketSource: 'Fuente',
+  marketRefresh: 'Actualizar',
+  marketEntries: 'Entradas',
+  marketCacheAge: 'Caché',
+  marketEmpty: 'Sin coincidencias o aún no has añadido fuentes',
+  marketNameInvalid: 'Nombre no válido',
+  marketDetails: 'Detalles',
+  marketInstall: 'Instalar',
+  marketInstallSoon: 'La instalación llega en la siguiente versión',
 }
 
 const pt = {
@@ -1064,6 +1181,19 @@ const pt = {
   dropNoSkillMd: 'Nenhum SKILL.md na árvore de arquivos',
   dropMultiRoot: 'Solte uma pasta ou zip por vez',
   dropFileTooLarge: 'Arquivo grande demais ou tipo não suportado (somente zip)',
+  /* market (0.9.0-rc.0) */
+  tabMarket: 'Mercado',
+  marketSearch: 'Buscar por nome ou descrição',
+  marketSourceAll: 'Todas as fontes',
+  marketSource: 'Fonte',
+  marketRefresh: 'Atualizar',
+  marketEntries: 'Itens',
+  marketCacheAge: 'Cache',
+  marketEmpty: 'Nenhum item correspondente ou nenhuma fonte adicionada',
+  marketNameInvalid: 'Nome inválido',
+  marketDetails: 'Detalhes',
+  marketInstall: 'Instalar',
+  marketInstallSoon: 'A instalação abre na próxima versão',
 }
 
 export const LOCALES = { zh, en, ja, ko, fr, de, it, ru, es, pt }

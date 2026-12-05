@@ -28,6 +28,7 @@ import { migrateLegacyDisabled, collectDisabledAcrossRoots, isBlockedByDisabled,
 import { createLink, validateLinkTarget } from '../collect/link-create.js'
 import { isValidSkillName } from '../provider/candidates.js'
 import { createDropHandlers } from './drop.js'
+import { createMarketHandlers } from './market.js'
 import { createVaultHandlers } from './vault.js'
 import { appendDiag, diagFile } from './diag.js'
 
@@ -782,6 +783,13 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
   register('/drop/preview', ['GET', 'POST'], drop.preview)
   register('/drop/apply', ['POST'], drop.apply)
   register('/drop/history', ['GET'], drop.history)
+
+  // ---- 市场：目录浏览与条目详情（`0.9.0-rc.0`，只读）----
+  // 现有四个 `/market/{sources,add-source,check,sync}` 保持原样（本版不掺行为变更），
+  // preview/apply/installs 在 rc.1 迁入同一工厂。
+  const market = createMarketHandlers({ config, logger, fetchImpl: deps.fetchImpl, ...(deps.market ?? {}) })
+  register('/market/catalog', ['GET'], market.catalog)
+  register('/market/item', ['GET'], market.item)
 
   // ---- 统筹 Vault：只读矩阵（rc.0）+ 收编 preview/apply/rollback（rc.1）----
   const vault = createVaultHandlers({ snapshot, config, logger, invalidate }, deps.vault)

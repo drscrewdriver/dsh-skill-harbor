@@ -1,0 +1,83 @@
+# Findings（市场线）
+
+## 1. 生态先例（radar 组 `dsh-skill-harbor`，306 条 issue/PR 已读）
+
+| 先例 | 做法 | 我们抄哪一半 |
+|---|---|---|
+| `omdsh-dev/dsh-mnemon` | 多 registry 聚合 + 目录 RPC + in-flight 去重（`.agents/findings/dsh-mnemon-skill-market.md`） | 抄「多源归一 + 同 key 并发去重」；不抄「发布页」 |
+| `cxdyun/dsh-skills-marketplace` | 把技能当 plugin 装/升/卸 | 抄「台账 + 更新检查」；不抄「装成 npm 包」 |
+| `cheshireez/dsh-skill-hub` | 仓库导入管线最深：ref 透传、占名、超时、临时目录（`#15`/`#3`/`#16`） | 抄 ref 全链路 + staging；**避开** 10s 硬超时与「已禁用也算占用」 |
+| `2026heshao/dsh-armory` | 市场装完静默不可加载（`#22` 非 slug 名称） | preview 就用宿主正则拦截 |
+| `MichengAI/dsh-skills-manager` | 安装流程顺手 `setSkillEnabled(true)`（`#51`） | 安装绝不写启停态 |
+| `Bertli486/dsh-sync-updater` | 盘点已装技能 + 上游比对 | 更新检查的形态参照 |
+
+## 2. 本仓现状（不是从零）
+
+- 已有 `src/market/source.js`：`ref` 可读 + `commitSha` 钉死，`id = sha256(owner/repo@ref#sha)[:16]`，
+  载入时重算 id 不符即丢弃 —— 天然防「状态文件被改」。
+- 已有 `store.js`：`sources.json` 原子写、逐条 `loadSource` 校验、坏条目永久丢弃且回报 `rejected`。
+- 已有 `fetch.js`：host 白名单（github/api/codeload/raw）、20s、8MB、只解包不执行。
+- 已有 `zip.js` / `install.js` + `/import`：审计四步 + 放置判定链路已通。
+- 缺：**目录聚合（catalog）**、**安装台账（installs）**、**条目详情/预览**、**更新与卸载路由**、**面板市场区**。
+
+## 3. 关键决策依据
+
+- **并入而非独立**：`collectRoots`+`SOURCE_RANK`+`decidePlacement`+`auditSkillText`+`disabled.json` 全部在 harbor 内，
+  独立插件要重复实现并保持两套口径一致（遮蔽 rank 一旦分叉就是 P1 类 bug）。
+- **默认 copy**：市场的身份是 `commitSha` 快照；link 到上游工作目录等于把「钉死的版本」换成「浮动 ref」，
+  正是 `source.js` 注释里记的浮动 ref 事故。
+- **预览 token**：`install-preview` 生成 token（内容 sha256 + 源 id），`install-apply` 校验；
+  防「预览看到 A、应用时变了 B」（供应链 TOCTOU）。
+- **更新只提示**：`MichengAI#51` 证明「流程替用户改状态」会权限扩张；更新同理必须逐条确认。
+- **目录缓存落盘**：GitHub API 限流 + 离线可用；缓存带 `sourceId + commitSha`，源一变缓存自然失效。
+
+## 4. 风险
+
+| 风险 | 影响 | 缓解 |
+|---|---|---|
+| 第三方目录无稳定契约 | 条目字段缺失/名称非法 | 默认关闭第三方源；缺字段的条目直接不展示 |
+| 目录缓存与真实上游漂移 | 显示已删条目 | TTL 24h + 手动刷新 + 安装前二次校验 sha |
+| 大仓/多技能仓库 | 单次 import 超时 | copy 走 job + 取消；单技能上限沿用 8MB |
+| 台账与磁盘不一致 | 幽灵已装项 | 每次 `installs` 读时用 snapshot 指纹反查，标 `orphan` |
+| 与 drop 管线分叉 | 两套放置/审计口径 | 市场与 drop 共用 `previewSkillInstall()` 单一入口 |
+
+## 5. 与 drop / 禁用线的关系
+
+- drop（A/B/C/D 来源）与市场（GitHub 源 + 目录）最终都落到 `preview → apply`，**共用一套 handler 内核**。
+- 禁用（`0.7.0-rc.0`）必须先在：市场装进来的是 copy 目录，禁用同样 move 进 `<root>/.disabled/<name>`（link/copy 统一），不再依赖 `disabled.json` 作主存。
+
+## 6. 最佳做法裁决（2026-12-05，基于现有 market 模块复盘）
+
+内核唯一、市场只是「索引层」：drop / import / market 三个入口共用
+`previewSkillInstall() → installSkill()`；市场不新增第二套落盘逻辑，只新增「从哪找条目」。
+
+| 层面 | 最佳做法 | 与现计划的差异 |
+|---|---|---|
+| 源 | **适配器注册表**：`MarketAdapter { id, list(), resolve(name), fetch(entry) }`；内置 `github-repo`，预留 `local-dir` / `url-manifest` | 原计划把 GitHub 写死在 `catalog.js`；改成接口后 vault 线（跨工具汇总）直接复用同一 catalog |
+| 目录 | **manifest 优先**：仓库根 `.dsh/skills.json`（或 `skills.index.json`）声明条目；无 manifest 才 `git/trees?recursive=1` 扫 `SKILL.md` | 新增；省 API 配额，条目自带 license/version/tags |
+| 抓取 | 单技能走 tree+raw（按技能算上限），整仓 zip 只在「一次装多个/无 tree 权限」时用；8MB 上限按技能而非整仓 | 原计划一律整仓 zip + 8MB，大仓（如 monorepo）直接超限 |
+| 版本 | `ref` 可读 + `commitSha` 执行 + 条目 `sha256`；安装台账同时记 **`files[]` 清单与 sha256** | 原计划台账只有 sha；缺清单时卸载只能删目录，会误删用户手写文件 |
+| 供应链 | 顺序固定：名字正则 → 审计四步 → 落点 rank → 体积/文件数 → `previewToken(sha256+sourceId)` → 用户确认 → apply 复验 token | 与原计划一致，补「fail 不渲染安装按钮」在前端也拦一道 |
+| 冲突 | catalog 层：同名多源 → 按 stars/更新时间排序并标「多源 N」；安装时三选（替换 / 改名 slug / 放弃）；同根同名 409 | 原计划只说了 409；多源聚合的排序规则必须写死，否则 UI 分叉 |
+| 更新 | 只读 diff（可看 SKILL.md 行级差异）+ 逐条确认；**更新也不写启停态** | 原计划只说「提示」；补 diff 视图，否则用户只能盲点 |
+| 台账 | `installs.json` 是唯一真源：`installed/updated/orphan/disabled` + files[]；读时用 snapshot 指纹反查，缺文件标 `orphan` | 一致；补「卸载按 files[] 逐条删」 |
+| 长任务 | 仅 copy + 远程下载走 job（带 `cancel`）；本地 link 同步 | 一致 |
+
+### 落地顺序（不变，只调首版内容）
+
+1. `0.9.0-rc.0`：`market/adapter.js` + `github-repo` 适配器 + manifest/tree 两种列表 + `/market/catalog`（只读，含 sha256 与 auditVerdict）。
+2. `0.9.0-rc.1`：preview/apply + `installs.json`（含 files[]）+ 面板「已装/可更新」徽章。
+3. `0.9.0-rc.2`：update diff + uninstall（按 files[]）+ job/cancel。
+4. `0.9.0-rc.3`：第三方目录适配器（默认关闭，allowlist 白名单）。
+
+---
+
+## 7. 实现期勘误（`0.9.0-rc.0` 落地时回填，2026-12-06）
+
+| 纸面说法 | 实现结论 | 理由 |
+|---|---|---|
+| 版本节点 `0.8.0-rc.1..4` | 市场线改为 **`0.9.0-rc.0..3` + `0.9.0`** | `0.8.0` minor 已被 vault-unified 线占号（rc.0/rc.1 已 tag、rc.2 影子开关 / rc.3 面板在册），共用 minor 则 tag 归属与逐版回滚无法判定 |
+| 前置「必须先落 `0.7.0-rc.0` 禁用语义」 | 已解除，不再是阻塞项 | 随 0.7.0 主线晋级发布（npm `latest=0.7.0`），`.disabled/` 隔离区已在 |
+| §6「冲突取较新 `commitSha`」 | 改为「较近 `fetchedAt` 胜，同值按 `sourceId` 字典序」 | sha 之间没有可比时间序，要判先后必须逐条再打一次 `commits/{sha}`；首版零额外请求优先，败者完整留在 `alsoFrom` 里不丢信息 |
+| `CatalogEntry.auditVerdict: "pass\|warn\|fail"` | 沿用全插件四值 `ok\|warn\|fail\|unknown` | 与 drop/审计一条线共用 `auditSkillText` 输出，改档位词就是两套口径分叉（P1 类风险） |
+| spec 「`/market/*` 四个 handler 迁入 `routes/market.js`」 | rc.0 只新增 `catalog`/`item`，旧四个暂留 `routes/index.js` | 本版要求「无行为变更」，搬迁会掺入无关 diff；rc.1 做 preview/apply 时一并迁 |

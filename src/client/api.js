@@ -87,6 +87,16 @@ export const api = {
   vaultAdoptPreview: body => request('/vault/adopt/preview', { method: 'POST', body: body ?? {} }),
   vaultAdoptApply: body => request('/vault/adopt/apply', { method: 'POST', body }),
   vaultAdoptRollback: runId => request('/vault/adopt/rollback', { method: 'POST', body: { runId } }),
+  // 市场目录（0.9.0-rc.0，只读）：聚合浏览 + 单条目详情
+  marketCatalog: ({ q = '', source = '', refresh = false } = {}) => {
+    const parts = []
+    if (q !== '') parts.push(`q=${encodeURIComponent(q)}`)
+    if (source !== '') parts.push(`source=${encodeURIComponent(source)}`)
+    if (refresh) parts.push('refresh=1')
+    return request(`/market/catalog${parts.length > 0 ? `?${parts.join('&')}` : ''}`)
+  },
+  marketItem: (sourceId, name) =>
+    request(`/market/item?sourceId=${encodeURIComponent(sourceId)}&name=${encodeURIComponent(name)}`),
 }
 
 /** 取某语言的字典，缺省回落 zh。 */

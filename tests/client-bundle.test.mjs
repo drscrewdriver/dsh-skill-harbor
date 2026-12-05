@@ -64,7 +64,14 @@ test('拖入区 dropzone 被内联（rc.3）：产物含 createDropzone / drop �
   assert.ok(BUNDLE.includes('createDropzone'), 'dropzone.js 必须被 build-client 内联进产物（否则装机白屏）')
   assert.ok(BUNDLE.includes('dshh-drop-area'), 'dropzone 的 DOM 标记应随模块进入产物')
   assert.ok(BUNDLE.includes('dropTitle'), 'drop 区 10 语键应已入 locale')
-  assert.ok(BUNDLE.includes('walkEntry') && BUNDLE.includes('dropNoSkillMd'), 'rc.4：C/D 树展开与新键应已内联')
+  assert.ok(BUNDLE.includes('walkEntry') && BUNDLE.includes('dropNoSkillMd'), 'rc.4：C/D 树展开与新键已内联')
+})
+
+test('市场区 market 被内联（`0.9.0-rc.0`）：产物含 createMarketSection / 市场标记 / 新键', () => {
+  assert.ok(BUNDLE.includes('createMarketSection'), 'market.js 必须被 build-client 内联进产物（否则装机白屏）')
+  assert.ok(BUNDLE.includes('dshh-market-row'), '市场区 DOM 标记应随模块进入产物')
+  assert.ok(BUNDLE.includes('tabMarket') && BUNDLE.includes('marketCacheAge'), '市场 10 语键应已入 locale')
+  assert.ok(BUNDLE.includes('marketCatalog') && BUNDLE.includes('/market/item'), 'api 出口必须随 api.js 内联')
 })
 
 test('产物顶层无 const/let/class，作用域全部封闭在 IIFE 内', () => {

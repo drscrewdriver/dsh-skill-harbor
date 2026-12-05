@@ -1,0 +1,166 @@
+# 演进版本路线（version-ladder）：skill-harbor 市场线 · 0.9.0 线
+
+> 配套：本目录 `spec.md`（方案）· `findings.md`（为什么）· `checklist.md`（验收）· `tasks.md`（分解）
+> 本文件做一件事：把 spec 的版本表拆到**逐 rc 可独立发版**，并给每个 rc / 正式版**实例化它自己的
+> tag + GitHub Release + npm publish**（一次动作都不合并、不事后补）。
+> 落稿：2026-12-06 · 基线值来自实机取证（非 spec 纸面），见 §0。
+
+---
+
+## 0. 真实基线快照（2026-12-06 实机核对）
+
+| 项 | spec 纸面 | **实机核对值** | 判定 |
+|---|---|---|---|
+| 版本线归属 | 市场 = `0.8.0-rc.1..4` | `0.8.0` 线已归 **vault-unified**（`tasks.md` 排到 rc.2 影子开关 / rc.3 面板 / 0.8.0 稳定） | 市场线**改用 `0.9.0`**，见 §1 说明 |
+| 本地 HEAD | — | `main` @ `98d4bc6` = **0.8.0-rc.1**（双清单同号） | 起点在 vault rc.1 之上 |
+| 本地 tag | — | `v0.8.0-rc.0`（e947010）/ `v0.8.0-rc.1`（98d4bc6）均**已打未推** | 缺口 A |
+| `origin` tag | — | `git ls-remote` 最新只到 `v0.7.0-rc.4`；`origin/main` = `a59df0a`（0.7.0） | 缺口 A 同源 |
+| npm | — | `latest=0.7.0`、`rc=0.6.1-rc.9`、`next=0.6.0`（registry.npmjs.org 直查） | 0.8.0 线**未发布** |
+| GitHub Release | — | 列表最新 `v0.6.1-rc.9`，**Latest 徽标在 v0.6.0**；0.7.0 线 6 个 tag 无 Release | 缺口 B |
+| 已有 market 模块 | 620 行 | `source/store/fetch/zip/install` 五件俱在；无 `catalog*/installs*`，无 `routes/market.js` | 与 spec 一致 |
+| 前置 task_0.1（真禁用） | 必须先落 | **已落**（0.7.0-rc.0 `quarantine.js` + `.disabled/`，随 0.7.0 发布） | 不再是阻塞项 |
+| 前置 task_0.2（抽公共内核） | 必须先落 | **未做**——`audit → decidePlacement → 目标根` 仍内联在 `routes/drop.js:362-389` 与 `routes/index.js:650-670` | 落进 0.9.0-rc.1（与 preview 同版才有对照测试） |
+| 发布流水线 | — | `release.yml` 监听 `tags: v*`：① 版本对齐 → ④.5 `-rc` → `DIST_TAG=rc`/`PRERELEASE=true` → ⑥ `npm publish --tag $DIST_TAG` → ⑦ 线标签同步（仅正式版）→ ⑧ `gh release create [--prerelease]` + 正式版 `gh release edit --latest` | **推 tag 即串齐三件套**，无需手工 publish |
+| 测试基线 | — | 23 个测试文件 / **262 pass**（0.8.0-rc.1 CHANGELOG 实跑值） | 每版以「不倒退」为闸 |
+
+> **红线**：市场线不得在 vault 线未推 tag 的情况下先 publish —— 否则 `0.9.0-rc.0` 的 npm 产物里
+> 会夹带从未对外发布的 vault rc.0/rc.1 改动，破坏「每个版本可独立回滚」。→ 先做 §2 的 R-1 补发。
+
+---
+
+## 1. rc 阶梯总表（每版一行 = 一次独立 tag + Release + publish）
+
+**为什么是 0.9.0 而不是 spec 写的 0.8.0-rc.x**：0.8.0 minor 已被「统筹技能库」线占号并排到 rc.3；
+两条线共用一个 minor 会让 `v0.8.0-rc.2` 到底属于哪条线无法判定，也无法逐版回滚。市场线整线后置一格。
+
+| 版本 | 一句话交付 | 用户可见 | 覆盖 checklist | 依赖 | 独立发版判据 | tag / Release / npm |
+|---|---|---|---|---|---|---|
+| **R-1**（补发，非本版） | 推 `v0.8.0-rc.0` + `v0.8.0-rc.1`，把 vault 线两个已 tag 未推的版本补齐 npm/Release | 否 | — | — | 已 commit+tag+check-release ①–⑤ | `v0.8.0-rc.0`、`v0.8.0-rc.1` → npm `rc` tag → GitHub `--prerelease` ×2（见 §3） |
+| **0.9.0-rc.0** | **目录只读浏览**：`market/adapter.js`（适配器注册表）+ `github-repo` 适配器（manifest 优先 / tree 回落）+ `catalog.js`（归一·去重·`nameValid`·`sha256`·`auditVerdict`）+ `catalog-cache.js`（24h TTL·`cacheAge`）+ `GET /market/catalog`、`GET /market/item` + 面板「市场」tab 骨架（搜索/来源筛选/缓存年龄） | **是**（能搜能看，不能装） | 目录与条目（rc.1 组全部 5 条）· 通用（相对路径 / CSRF / 10 语前 4 键） | R-1 | `check-release` ①–⑤ + catalog/cache 单测 + bundle 内联契约 | `v0.9.0-rc.0` → npm `--tag rc` → `gh release create --prerelease` |
+| **0.9.0-rc.1** | **preview/apply + 台账**：抽 `src/market/preview-skill-install.js`（drop 与市场共用单一入口，task_0.2）+ `installs.js`（原子写·逐条校验·`orphan` 反查·`files[]` 清单）+ `POST /market/install-preview`（`previewToken`，零写盘）+ `POST /market/install-apply`（token/sha256/名/审计/放置五复验）+ 面板安装预览卡与自绘二次确认 | **是**（能从市场装一条） | 预览/安装（rc.2 组全部 7 条）· 10 语 `marketInstall/marketPreview` | rc.0 | 断言 preview 目标根与 `installs.json` mtime 不变；apply 后 `disabled.json` 未变 | `v0.9.0-rc.1` → npm `--tag rc` → `--prerelease` |
+| **0.9.0-rc.2** | **更新 / 卸载 / 长任务**：`POST /market/update-check`（只读 `ref→sha` + fingerprint，批量）+ `POST /market/uninstall`（copy 按 `files[]` 逐条删 / link 走 `removeLink`）+ job 表 `GET /market/jobs/<id>`、`POST …/cancel`（仅 copy+远程）+ 三处写后 `invalidate()` | **是**（已装徽章 / 可更新 / 卸载） | 更新·卸载·禁用联动（rc.3 组全部 5 条）· Should（100 条 <300ms、8MB 取消回收） | rc.1 | update-check 跑完三文件 mtime 不变；link 卸载后目标 `SKILL.md` 仍可读 | `v0.9.0-rc.2` → npm `--tag rc` → `--prerelease` |
+| **0.9.0-rc.3**（**可选**） | **第三方目录适配器**：`market/registry.js`（SkillHub/ClawHub/ModelScope，缺字段即丢）+ `marketExtraHosts` 配置（默认空 → 403） | 否（默认关闭） | 仅 rc.4 组 | rc.2 | mock 三目录响应 + 未配置 host 403 | `v0.9.0-rc.3` → npm `--tag rc` → `--prerelease` |
+| **0.9.0** | 晋级：**只改双清单版本 + CHANGELOG 措辞**，rebuild，`lib/` 与末个 rc 归一后逐字节一致 | **是**（latest 指针） | 全量回归 | 末个 rc | `check-release --promotion-of v0.9.0-rc.X` ⑤ 过 | `v0.9.0` → npm `--tag latest` → Release **不带** `--prerelease` + `gh release edit --latest` |
+
+**rc 数是上限提案，不是配额**：某增量无法独立自证价值就合并，**严禁事后补假 tag**（CHANGELOG 已记 0.4.0–0.5.3 全 deprecate 的代价）。
+
+---
+
+## 2. 逐版范围（scope → 触碰文件 → 冻结点 → 红判据回退）
+
+### R-1 · 补发 0.8.0 线两个 tag（前置，不含新代码）
+
+- **动作**：`git push origin main`（含 e947010、98d4bc6）→ `git push origin v0.8.0-rc.0 v0.8.0-rc.1`
+- **串起的三件套**：release.yml 对每个 tag 各跑一次 → npm 出现 `0.8.0-rc.0`/`0.8.0-rc.1`（`rc` dist-tag 终值 = `0.8.0-rc.1`）+ GitHub 两条 Pre-release
+- **顺带补历史 Release**（缺口 B，非阻塞）：`gh release create v0.7.0 --target a59df0a`（正式版，补完再 `gh release edit v0.7.0 --latest`）—— 0.7.0 是 npm `latest`，Latest 徽标回到它是**修正**而非回移
+- **判据**：`npm view dsh-skill-harbor@0.8.0-rc.1 version` 命中 + `gh release list` 出现两条
+- **注意**：轻量 tag 不会被 `--follow-tags` 带上，必须显式推（RELEASE-PLAN §6 坑1）
+
+### 0.9.0-rc.0 · 目录只读浏览（spec Phase 1 / tasks 1.1–1.5）
+
+- **新增**：`src/market/adapter.js`（`MarketAdapter { id, list(source, deps), resolve(source, name, deps) }` + 注册表，内置 `github-repo`）、`src/market/catalog.js`（`normalizeEntries` + `aggregateCatalog`）、`src/market/catalog-cache.js`（`market/catalog-<sourceId>.json`）、`src/routes/market.js`（`catalog` + `item` handler）
+- **改动**：`src/routes/index.js`（挂 `createMarketHandlers`，现有 4 个 `/market/*` 保持原样不动，避免 rc.0 掺入行为变更）、`src/client/market.js`（新，无顶层 import）、`src/client/panel.js`（新增 `['market', t.tabMarket]` tab）、`src/client/api.js`（`marketCatalog/marketItem`）、`src/client/locales.js`（10 语 × `tabMarket/marketSearch/marketSource/marketCacheAge/marketEmpty/marketNameInvalid`）
+- **manifest 优先**：仓库根 `.dsh/skills.json` → 无则 `GET /repos/{o}/{r}/git/trees/{sha}?recursive=1` 扫 `SKILL.md`；抓取全走 `fetch.js` 的 host 白名单，**不新增 host**
+- **冻结点**：`CatalogEntry` 字段形状（spec §接口）一旦进 rc.0 即只读区，rc.1 的 preview 直接消费不改形
+- **测试**：`tests/market-catalog.test.mjs`（单技能/多技能/无 SKILL.md/非法名/两源同名取较新 sha）、`tests/market-cache.test.mjs`（伪造 mtime 过期 → 重拉；命中 → fetch 调用 0）、`tests/market-routes.test.mjs`（非法 `sourceId` 404 有 reason、缺 CSRF 头 403）
+- **红判据**：cache 命中仍发网络请求 = 不放行；条目名不合规却在 catalog 里没标 `nameValid:false` = 不放行（`2026heshao/dsh-armory#22` 伪装的假成功）
+
+### 0.9.0-rc.1 · preview / apply / 台账（spec Phase 2 / tasks 0.2 + 2.1–2.5）
+
+- **新增**：`src/market/preview-skill-install.js`（`previewSkillInstall({ skills, roots, observations, targetSource }) → { skills, placement, warnings }`，**纯判定不写盘**）、`src/market/installs.js`
+- **重构**：`src/routes/drop.js` 与 `src/routes/index.js` 的 `/import` 改调 `previewSkillInstall()` —— drop 与 market 各一个单测断言**同形返回**，杜绝两套放置口径分叉
+- **新增路由**：`POST /market/install-preview`（返回 `previewToken` = `sha256(content)+sourceId`）、`POST /market/install-apply`、`GET /market/installs`
+- **面板**：安装预览卡（名称合规/审计四步/目标根/遮蔽预告/体积/将写文件）+ 自绘确认（**不用 `window.confirm`**，端侧 WebView 不弹）
+- **不变式**：安装成功**不写任何 enabled/disabled 记录**（`MichengAI#51` 权限扩张教训）
+- **红判据**：preview 期间目标根或 `installs.json` mtime 变化 = 立即回退；token 过期/内容变未返回 409 `preview-stale` = 不放行
+
+### 0.9.0-rc.2 · update-check / uninstall / job（spec Phase 3 / tasks 3.1–3.4）
+
+- **新增**：`POST /market/update-check`（只读）、`POST /market/uninstall`（copy 按台账 `files[]` 逐条删，缺清单回落删目录；link 走 `removeLink`，目标零写入）、模块级 job 表 + `GET /market/jobs/<id>` / `POST /market/jobs/<id>/cancel`
+- **联动**：卸载/更新/取消后 `invalidate()`；禁用态复用 rc.0 的 `.disabled/` 四键拦截（`name-disabled` 409）
+- **红判据**：update-check 跑完 `sources.json`/技能目录/`installs.json` 任一 mtime 变化 = 破「只读」；取消后临时目录或台账残留 = 不放行
+
+### 0.9.0-rc.3（可选）· 第三方目录（spec Phase 4 / tasks 4.1–4.2）
+
+- `src/market/registry.js` 适配器 + `marketExtraHosts`（默认空数组 → 非白名单 host 一律 403 带 reason）；**若 rc.2 收口时没有真实目录需求，整版跳过，不占号**
+
+### 0.9.0 · 晋级（tasks 4.3）
+
+- 双清单 `0.9.0-rc.X` → `0.9.0` + CHANGELOG 去「预发」→ rebuild → `--promotion-of` 逐字节比对 → tag → `latest`
+
+---
+
+## 3. 逐版发布 pass（tag / GitHub Release / npm publish 三件套实例化）
+
+> 真源节点序在 `docs/RELEASE.md` §2 + `.github/workflows/release.yml`。`<V>` 替换为具体版本号。
+> 本仓走 **tag 触发 CI** 路线：节点 5–8 由 release.yml 自动串起来，本地只做 1–4 + 终态核对。
+
+| # | 节点 | 命令 | 通过判据 |
+|---|---|---|---|
+| 1 | 双清单同号 | `package.json` + `dsh.plugin.json` 同改 `<V>` | V1 一致 |
+| 2 | CHANGELOG 段 | 新增 `## <V> — <date> · …（预发）` | 段落存在且 ≥80 字符（CI ⑧ 正文来源） |
+| 3 | 本地全闸 | `npm run build && npm test && node scripts/check-release.mjs --version <V>` | 测试 ≥262 全绿；check-release exit 0（含 ⑤ lib 已入库） |
+| 4 | 提交 | `git add <仅相关路径> && git commit -m "feat(market): <V> — …"` | `git show --stat` 无夹带（不含 `dist/`、`.tempscript/`） |
+| 5 | **本版 tag** | `git tag v<V> -m "dsh-skill-harbor <V>"`（annotated） | `git tag --points-at HEAD` == `v<V>` |
+| 6 | push 主 + tag | `git push origin main`；`git push origin v<V>`（**逐个 tag 显式推**） | `git ls-remote --tags origin` 出现 `refs/tags/v<V>`（PowerShell 下以引用更新行为准，不看 exit code） |
+| 7 | CI 发布 | `gh run list --workflow=release.yml --limit 1` → `gh run watch <id>` | run 成功；npm `PUT 202` 后按 8–12min 窗口复核 |
+| 8 | **npm 终态** | `npm view dsh-skill-harbor@<V> version dist.shasum --registry=https://registry.npmjs.org`；`npm view dsh-skill-harbor dist-tags --registry=…` | 版本端点 200；rc → `rc=<V>` 且 **`latest` 不动**；正式版 → `latest=<V>` |
+| 9 | **GitHub Release 终态** | `gh release view v<V> --repo drscrewdriver/dsh-skill-harbor` | Release 存在；rc → 状态 `Pre-release`；正式版 → 带 `Latest` 徽标；正文非空壳 |
+| 10 | 产物一致性 | `npm pack` 解包比对 or `verify-package.mjs` V6a/V6b | tgz 内 `lib` 与本地 `lib` 逐字节一致；`lib` 不落后 `src` |
+| 11 | 下一版 | 回到节点 1（下个 rc）；末 rc 后进 §3b | — |
+
+### 3b. 正式版 0.9.0 的额外节点
+
+| # | 节点 | 命令 | 判据 |
+|---|---|---|---|
+| P1 | 只改版本 | 双清单 + CHANGELOG 去「预发」 | `git show --stat` **无 `src/` 改动** |
+| P2 | 晋级闸 | `node scripts/check-release.mjs --version 0.9.0 --promotion-of v0.9.0-rc.X` | exit 0（⑤ lib 归一后逐字节一致） |
+| P3 | tag+push | `git tag v0.9.0 && git push origin main && git push origin v0.9.0` | CI 走 `DIST_TAG=latest` 分支 |
+| P4 | 三件套终态 | `npm view … dist-tags` + `gh release view v0.9.0` | `latest=0.9.0`；Release 非 prerelease 且 `--latest` 已设 |
+| P5 | dist-tag 卫生 | `npm dist-tag add dsh-skill-harbor@0.9.0-rc.X rc`（若 CI 未把 rc 指到末个 rc） | `rc` 指向末个 rc；`next` 不指旧坏版（本账号 `dist-tag rm` 403，用 `add` 覆盖） |
+| P6 | 装机（可选） | desktop profile 钉版 → `pnpm install --registry=https://registry.npmjs.org` | **须用户先退出 DSH 桌面端**；三处 integrity 一致 |
+
+---
+
+## 4. 每版必查的发布纪律（V1–V6）
+
+- **V1 双清单同号**：`package.json.version == dsh.plugin.json.version`，**逐版单列**，禁止跨 rc 复用旧号
+- **V2/V4 tag 纪律**：版本号含 `-` → `publishConfig.tag` / `--tag` 不得 `latest`（release.yml ④.5 已自动判定，但节点 8 仍要回读 `dist-tags` 实证）
+- **V3 peer 背书**：`@deepseek-ai/dsh-client-*` peers 保持 npm 官方 registry，新 rc 不改 range
+- **V5 未重复发布**：发布前 `npm view dsh-skill-harbor versions --registry=…` 确认目标号未占
+- **V6a/V6b**：先 `npm run build` 再 pack（`prepack` 已串 build）；tgz 内 `lib` 与本地逐字节一致
+- **registry 钉死**：所有 view/publish 显式 `--registry https://registry.npmjs.org`（用户级 `~/.npmrc` 默认走 npmmirror 镜像，裸查会得陈旧值）
+- **CDN/传播延迟属常态**：publish 返回 `PUT 202` 后 8–12min 版本端点才可见 —— 常规等待 + 复核，不作异常汇报；只有伴随明确失败信号（一直不出现 / shasum 不符）才展开诊断
+
+---
+
+## 5. 不可逆动作（跑到即停下请用户确认，不静默做）
+
+1. **`git push origin` 带 tag**（节点 6/P3）：推出去即对外可见，rc 序列一旦推出不回收；且会**自动触发 npm publish + Release**（release.yml 由 tag 驱动，无需人工 publish，也就没有第二次反悔机会）。
+2. **R-1 的补发**（推 `v0.8.0-rc.0/rc.1` + 补 `v0.7.0` Release 并 `--latest`）：把历史缺口一次性对外化，需用户点头。
+3. **desktop profile pin + `pnpm install`**（P6）：桌面端运行期独占 profile 目录，必须用户先手动退出。
+4. **真机 GUI 验证**（面板市场区 / 安装落盘 / 禁用联动）：需真人在真实 DSH 桌面端交互。
+
+> 代码改动、单测、`npm run build`、`npm test`、`check-release`、`gh run watch`、本地 `npm pack` 核对 —— 这些**可逆**动作我直接跑。
+
+---
+
+## 6. 明确不做 / 防蔓延
+
+- 出向发布（把本地技能上架/上传）→ 不做（spec 需求 6）
+- 账号 / 评分 / 付费 / 自动升级 → 不做
+- 第三方目录默认关闭，allowlist 为空（rc.3 可整版跳过）
+- 雷达（`config.json` 的 `dsh-skill-harbor` 组）只读引用，不在本线改动
+
+---
+
+## 7. 实际执行记录（随版回填，空即未做）
+
+| 版本 | commit | tag 推送 | npm | GitHub Release | 测试 | 备注 |
+|---|---|---|---|---|---|---|
+| R-1（0.8.0-rc.0/rc.1 补发） | `e947010` / `98d4bc6` | ☐ 未推 | ☐ 未发（npm 无 0.8.0-rc.x） | ☐ | 242 / 262（当时） | tag 已在本地；待用户确认推（不可逆：tag 一推即自动 publish + Release） |
+| 0.9.0-rc.0 | tag 所在提交 | ☐（本地已打 `v0.9.0-rc.0`，未推） | ☐ | ☐ | 262→**306 全绿** | `check-release --version 0.9.0-rc.0` ①–④ 全 PASS；`verify-package.mjs` V1–V6 ALL PASS（V5 未发属预期）；**真机联网冒烟**（`anthropics/skills`@`c82f95bc9d`，无 manifest → `via=tree` 20 条）：首请 23 次 fetch / 二请 **0 次 fetch** 命中缓存（`cacheAgeMs=29`）、`refresh=1` 必重拉、`/market/item` 200 且正文 2235B == `entry.bytes`；冒烟拓出并修回一处真 bug（`buildSourceCatalog` 未传 `fetchImpl` 时调用 undefined → 真机一律 `fetch-failed`，单测全注入桩故未盖到）；README/双清单/description 同步去「基础骨架」旧口径 |
+| 0.9.0-rc.1 | — | ☐ | ☐ | ☐ | — | preview/apply + 台账 |
+| 0.9.0-rc.2 | — | ☐ | ☐ | ☐ | — | update/uninstall/job |
+| 0.9.0-rc.3（可选） | — | ☐ | ☐ | ☐ | — | 未触发则整版跳过 |
+| 0.9.0 | — | ☐ | ☐ | ☐ | — | 晋级 latest |

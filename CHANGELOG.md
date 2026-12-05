@@ -1,4 +1,26 @@
 # Changelog
+## 0.9.0-rc.0 — 2026-12-06 · **市场目录：适配器 + 聚合 + 缓存 + 只读浏览（预发）**
+
+> 「skill-harbor 市场线」Phase 1（`docs/plans/skill-harbor-market/`，与工区 `.agents/plans/` 同步）。本版**纯只读**：能搜能看能审计，不安装不落盘；preview/apply/台账在 rc.1。
+> 版本线改号说明：spec 原写 `0.8.0-rc.1..4`，但 `0.8.0` minor 已被「统筹技能库」线占号（rc.0/rc.1 已 tag、rc.2/rc.3 在册），两条线共用 minor 会让 tag 归属无法判定，故市场线整线后置为 `0.9.0`（逐版 tag/Release/npm publish 见计划目录 `version-ladder.md`）。
+
+**新增**
+- `src/market/adapter.js`：**适配器注册表**（`MarketAdapter { id, list(source), resolve(source, entry) }` + `registerAdapter/getAdapter/adapterForSource`），内置 `github-repo`。**manifest 优先**：仓库根 `.dsh/skills.json`（或 `skills.index.json`）声明条目，缺 manifest 才回落 `git/trees?recursive=1` 扫 `SKILL.md`（省 API 配额，条目自带 license/version/tags）；缺 `name` 的条目直接丢（`dropped` 计数），GitHub 截断树（`truncated`）原样透传，不把「少几条」做成静默失败。抓取按条目计量（tree + raw），**不整仓 zip** —— monorepo 不会再被 8MB 上限一次打满。
+- `src/market/catalog.js`：`normalizeEntries` / `buildSourceCatalog` / `aggregateCatalog` / `filterEntries` / `filterBySource`。`CatalogEntry` 形状按 spec 冻结（`sourceId/sourceLabel/name/displayName/description/commitSha/ref/pathInRepo/files/bytes/auditVerdict/sha256/installed`），另加 `nameValid`+`slug`（不合规当场标，`2026heshao/dsh-armory#22` 的「装完静默不可加载」在目录层就拦）、`multiSource`+`alsoFrom`（同名多源）、`pending`（没抓到正文就标 `auditVerdict:'unknown'`，不假装有结论）。同名跨源只出一条。
+- `src/market/catalog-cache.js`：每源一份 `~/.dsh/skill-harbor/market/catalog-<sourceId>.json`，原子写 + 逐条校验（`sourceId`/`commitSha`/形状不符即丢并回报 `rejected`）+ 24h TTL + `cacheAgeMs`。缓存文件名按 `sourceId` 索引，而 id = `hash(owner/repo@ref#sha)` —— 源被改动或篡改时文件名天然不命中，无需额外失效逻辑。`pruneCatalogCaches` 只在显式 `refresh=1` 时清孤儿缓存（默认 GET 不删盘）。
+- `src/routes/market.js`：`GET /market/catalog?q=&source=&refresh=0|1`、`GET /market/item?sourceId=&name=`。一个源抓失败不阻断整表（该源进 `sources[]` 带 `error`）；未登记 `sourceId` → 404 `source-not-found`；抓取失败按语义映射 403/404/413/502 而非笼统 500。
+- `src/client/market.js`：面板「市场」tab 骨架（搜索框 + 来源筛选 + 刷新 + 缓存年龄 + 条目行：审计档位/名称不合规/多源×N/体积 徽章 + 详情区渲染正文与 findings）。无顶层 import，`build-client.mjs` 内联；样式全走 `--dsw-alias-*` 令牌（深色/半透明皮肤下无硬编码色）。**安装按钮本版是 `disabled` 占位**，接口在 rc.1 落地后才给可点态。
+- `src/market/fetch.js`：新增 `fetchJson` / `fetchText` / `LIST_LIMITS`（沿用 host 白名单 + 20s 超时，新增「跟随重定向后终址仍须在白名单」一闸）。
+- 10 语新键 ×12：`tabMarket/marketSearch/marketSourceAll/marketSource/marketRefresh/marketEntries/marketCacheAge/marketEmpty/marketNameInvalid/marketDetails/marketInstall/marketInstallSoon`。
+
+**两处与计划纸面的偏差（已写进代码注释，不留隐性分歧）**
+- 同名冲突胜者判定：spec/tasks 写「取较新 `commitSha`」，但 sha 字符串之间没有可比时间序（要判先后必须再打一次 `commits/{sha}` API）。首版改用「最近一次成功抓取（`fetchedAt`）胜出，相同则按 `sourceId` 字典序」，保证结果确定且零额外请求。
+- `auditVerdict` 沿用全插件四值（`ok/warn/fail/unknown`），不改名为 spec 示例里的 `pass` —— 一套档位词，避免与 drop/审计线分叉。
+
+**测试**：262 → **306 全绿**（+44：`tests/market-catalog.test.mjs` 16 / `tests/market-cache.test.mjs` 9 / `tests/market-routes.test.mjs` 10 / `tests/market-panel.test.mjs` 5，另 `client-bundle` +1 内联契约、`integration-http` +1 前缀可达）。关键钉死：**缓存命中时 fetch 调用数 0**、篡改源 → `rejected` 可见且缓存不命中、路由只读（跑完 `sources.json` 字节不变）、名称不合规当场标 `nameValid:false`。
+
+**真机联网冒烟**（一次性脚本 `.tempscript/mkt-real-rt.mjs` / `mkt-real-rt2.mjs`，真实仓库 `anthropics/skills`@`c82f95bc9d`）：该仓库无 manifest → `via=tree` 列出 **20 条**（均 kebab 合法名、均 `auditVerdict=ok`、带 sha256 与 frontmatter 描述）；路由层第一遍 200/20 条/**23 次 fetch**，第二遍 200/20 条/**0 次 fetch**、`hit=true`、`cacheAgeMs=29`；`refresh=1&q=brand` 重拉 23 次并过滤到 1 条；`/market/item?name=brand-guidelines` 200，正文 2235B 与 `entry.bytes` 一致、findings 0。冒烟同时修出一处真 bug：`buildSourceCatalog` 未传 `fetchImpl` 时把 `deps.fetchImpl(...)` 包成调用 undefined → 真机一律 `fetch-failed`（单测全部注入了桩以故未盖到），现回落 `globalThis.fetch` 并补一条回归用例。
+
 ## 0.8.0-rc.1 — 2026-12-05 · **收编（adopt）：tier 感知计划 + SSOT 链接豁免 + 事务回滚（预发）**
 
 > 「统筹技能库」计划 Phase 2。本版开始有写盘动作，但仅限 `confirm:true` 的 apply 路径；preview 零写盘由单测钉死。
