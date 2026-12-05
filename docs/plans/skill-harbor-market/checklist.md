@@ -21,17 +21,17 @@
 - [ ] 校验 `sha256` 与预览返回一致，不一致拒绝
 
 ### 更新 / 卸载 / 禁用联动（`0.9.0-rc.2`）
-- [ ] `update-check` 只读：跑完 `sources.json`、技能目录、`installs.json` 三者 mtime 均不变
-- [ ] 上游推进但 fingerprint 未变 → 标 `up-to-date`，不误报
-- [ ] `uninstall` copy 项只删目标根内该目录；link 项只 `removeLink`，目标目录零写入
+- [x] `update-check` 只读：跑完 `sources.json`、技能目录、`installs.json` 三者 mtime 均不变 ✅（`tests/market-ops.test.mjs` + 真机 mtime 对照，2026-12-06）
+- [x] 上游推进但 fingerprint 未变 → 标 `up-to-date`，不误报 ✅（判据是 **sha 前缀**：短 sha 与 40 位完整值算同一个提交；`fingerprint` 只用来识别**本地被编辑**（`modified`），不参与「有没有新版本」，见 findings §9）
+- [x] `uninstall` copy 项按台账 `files[]` 只删目标根内我们写过的路径（越界路径拒绝、被改过的默认保留）；link 项只 `removeLink`，目标目录零写入 ✅（2026-12-06）
 - [ ] 市场装好的技能 `POST /link/disable` 后，宿主 `skills.list()` 里确实消失（P0 伪禁用回归）
-- [ ] 禁用后从市场再点安装同一条目 → 被 `.disabled/` 四键拦截（`name-disabled` 409）
+- [x] 禁用后从市场再点安装同一条目 → 被 `.disabled/` 四键拦截（`name-disabled` 409）**并提到预览期**：不让用户确认完才吃拒 ✅（2026-12-06）
 
 ### 通用
 - [x] 所有新路由相对路径注册，`/api` interceptor 未被占用 ✅（`/dsh-skill-harbor/api/market/{catalog,item}`，`integration-http` 前缀下实跑 200/404/405；2026-12-06）
-- [ ] 写方法缺 `x-dsh-skill-harbor` 头 → 403（既有 `guarded` 覆盖；本版的两个新路由是 GET，已测 POST→405）
+- [x] 写方法缺 `x-dsh-skill-harbor` 头 → 403（既有 `guarded` 覆盖；`rc.2` 新增 `/market/jobs` 是 GET，三个写入口 `update-check`/`uninstall`/`jobs/cancel` 都是 POST，方法闸同 `guarded`）
 - [x] `check-release.mjs` 五查通过；`scripts/build-client.mjs` 内联后行首 `import/export` = 0 ✅（①–④ 全 PASS，⑤ 仅晋级时需要；`client-bundle` 断言行首零 import；2026-12-06）
-- [ ] 10 语键齐全（marketTitle/marketSearch/marketInstall/marketPreview/marketStale/marketUpToDate/marketUninstall/marketOrphan）——rc.0 已落 12 个浏览类键（`tabMarket/marketSearch/marketSourceAll/marketSource/marketRefresh/marketEntries/marketCacheAge/marketEmpty/marketNameInvalid/marketDetails/marketInstall/marketInstallSoon`，10 语键集一致由 `phase3b-i18n` 钉），`marketPreview/marketStale/marketUpToDate/marketUninstall/marketOrphan` 随 rc.1/rc.2 补
+- [x] 10 语键齐全：rc.0 浏览类 12 + rc.1 安装类 12 + rc.2 台账/更新类 12（`marketInstalledTitle/marketCheckUpdates/marketUpdating/marketNoInstalls/marketUninstall/marketUninstallArm/marketUninstallDone/marketUninstallKept/marketJobRunning/marketJobCancel/marketJobCanceled/marketStaleTo`），三版共 36 键，10 语键集一致由 `phase3b-i18n` 钉——rc.0 已落 12 个浏览类键（`tabMarket/marketSearch/marketSourceAll/marketSource/marketRefresh/marketEntries/marketCacheAge/marketEmpty/marketNameInvalid/marketDetails/marketInstall/marketInstallSoon`，10 语键集一致由 `phase3b-i18n` 钉），`marketPreview/marketStale/marketUpToDate/marketUninstall/marketOrphan` 随 rc.1/rc.2 补
 
 ### 逐版发布三件套（每版各走一遍，详 `version-ladder.md` §3）
 - [ ] 本版双清单与 tag 同号（`v<V>` == `package.json.version` == `dsh.plugin.json.version`）
@@ -42,6 +42,6 @@
 
 ## Should Pass
 - [ ] 目录 100 条时 `/market/catalog` 响应 < 300ms（缓存命中）
-- [ ] 大仓（>8MB）走 job 并能在 3s 内取消，临时目录被回收
+- [x] 大仓走 job 并能在 3s 内取消 ✅（取消在抓取阶段之间生效，零字节落盘）；「临时目录被回收」这一句作废 —— 市场路径不落临时目录，见 findings §9
 - [ ] `installs.json` 损坏后列表仍可用，条目标 `orphan` 而非整页 500
 - [ ] 面板市场区在深色/半透明皮肤下用 `--dsw-alias-*` 令牌，无硬编码色值

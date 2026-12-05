@@ -101,6 +101,11 @@ export const api = {
   marketInstallPreview: body => request('/market/install-preview', { method: 'POST', body }),
   marketInstallApply: body => request('/market/install-apply', { method: 'POST', body }),
   marketInstalls: () => request('/market/installs'),
+  // 市场更新/卸载/长任务（0.9.0-rc.2）
+  marketUpdateCheck: body => request('/market/update-check', { method: 'POST', body: body ?? {} }),
+  marketUninstall: body => request('/market/uninstall', { method: 'POST', body }),
+  marketJob: id => request(`/market/jobs?id=${encodeURIComponent(id)}`),
+  marketJobCancel: id => request('/market/jobs/cancel', { method: 'POST', body: { id } }),
 }
 
 /** 取某语言的字典，缺省回落 zh。 */

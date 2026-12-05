@@ -1,24 +1,30 @@
 /**
- * 市场路由。`0.9.0-rc.0` 已交只读浏览，`0.9.0-rc.1` 加预览/安装/台账：
+ * 市场路由。`0.9.0-rc.0` 交只读浏览，`rc.1` 加预览/安装/台账，`rc.2` 加更新/卸载/长任务：
  *
  * - `GET  /market/catalog?q=&source=&refresh=0|1` —— 聚合目录（附台账命中的 `installed` 状态）
  * - `GET  /market/item?sourceId=&name=` —— 单条目详情（SKILL.md 正文 + 审计）
  * - `POST /market/install-preview {sourceId,name,targetSource?}` —— 只解析 + 审计 + 落点判定，**零写盘**，返 `previewToken`
- * - `POST /market/install-apply {previewToken,confirm?}` —— 校 token/sha/名/审计/落点后落盘并写台账
+ * - `POST /market/install-apply {previewToken,confirm?,async?}` —— 校 token/sha/名/审计/落点后落盘并写台账（`async` 走 job）
  * - `GET  /market/installs` —— 台账（磁盘反查标 `orphan`/`modified`）
+ * - `POST /market/update-check {sourceId?}` —— 只读 `ref→sha` 比对，**不自动改盘**
+ * - `POST /market/uninstall {name,sourceId?,force?,dryRun?}` —— 按台账 `files[]` 逐条删（link 只摘入口）
+ * - `GET  /market/jobs?id=` / `POST /market/jobs/cancel {id}` —— 长任务进度与取消
  *
  * 纪律：
  * - catalog/item 只读；唯一盘上副作用是刷新时写自己的缓存文件，`refresh=0` 且命中时**零写入零网络**。
  * - 一个源抓失败**不阻断整表**：该源进 `sources[]` 带 `error`，其余照常返。
  * - 源被删/篡改：`sources.json` 逐条校验（id 不符整条丢弃并回报 `rejected`），缓存文件名按 id 索引 → 篡改天然不命中。
  * - **安装不写启停态**（spec 约束 7）：预览与落盘路径上不碰 `.disabled/` 与 frontmatter 开关。
+ * - **更新只提示**（spec 需求 5）：`update-check` 全程零写入；真要改盘得走一遍 preview→apply。
  * - 两段式防 TOCTOU：token 绑内容 sha256；apply 重抓并比对，不一致 → 409 `preview-stale`。
+ * - 取消只在抓取阶段之间生效（此刻零字节落盘）；写完之后不谈回滚。
  */
 import { randomUUID, createHash } from 'node:crypto'
 
 import { sendJson } from './guard.js'
 import { appendDiag } from './diag.js'
 import { readSources } from '../market/store.js'
+import { isCommitSha, sameCommitSha } from '../market/source.js'
 import {
   buildSourceCatalog,
   aggregateCatalog,
@@ -34,10 +40,15 @@ import {
   CATALOG_TTL_MS,
 } from '../market/catalog-cache.js'
 import { adapterForSource, rawUrl } from '../market/adapter.js'
-import { fetchText } from '../market/fetch.js'
+import { fetchText, fetchJson, checkUpdate, parseCommitResponse } from '../market/fetch.js'
 import { previewSkillInstall, evaluateSkillForInstall } from '../market/preview-skill-install.js'
 import { installSkill } from '../market/install.js'
-import { readInstalls, reconcileInstalls, upsertInstall } from '../market/installs.js'
+import {
+  readInstalls, reconcileInstalls, upsertInstall, findInstall, removeInstall, uninstallRecord,
+} from '../market/installs.js'
+import {
+  createJob, getJob, listJobs, stageJob, finishJob, requestCancel, throwIfCanceled, JobCanceled,
+} from '../market/jobs.js'
 
 /** 预览 token 有效期：过期就让用户重新预览，不给「隔很久再点」放行。 */
 const PREVIEW_TTL_MS = 5 * 60 * 1000
@@ -73,16 +84,34 @@ function takePreviewToken(token) {
 /** 状态码映射：把抓取失败与闸门拒话说清楚，而不是笼统 500/409。 */
 function statusFor(reason) {
   if (reason === 'preview-stale' || reason === 'name-disabled' || reason === 'shadowed'
-    || reason === 'already-exists' || reason === 'name-conflict') return 409
+    || reason === 'already-exists' || reason === 'name-conflict' || reason === 'canceled'
+    || reason === 'ledger-incomplete' || reason === 'nothing-removed') return 409
   if (reason === 'audit-fail' || reason === 'needs-confirm' || reason === 'invalid-name'
-    || reason === 'mode-unsupported') return 422
+    || reason === 'mode-unsupported' || reason === 'no-installs' || reason === 'ref-pinned') return 422
+  if (reason === 'too-many-jobs') return 429
   if (reason === 'read-only-root' || reason === 'url-not-allowed'
     || reason === 'redirect-host-not-allowed' || reason === 'fetch-unavailable') return 403
   if (reason === 'not-found' || reason === 'source-not-found' || reason === 'entry-not-found'
-    || reason === 'invalid-source-id') return 404
+    || reason === 'install-not-found' || reason === 'job-not-found' || reason === 'invalid-source-id') return 404
   if (reason === 'payload-too-large') return 413
+  if (reason === 'delete-failed' || reason === 'write-failed') return 500
   if (reason === 'timeout' || reason === 'fetch-failed' || reason === 'http-500' || reason === 'http-502') return 502
   return 502
+}
+
+/** 取某个 ref 的最新 sha（只读：一次 commits API，不碰盘）。 */
+async function headShaOf(source, fetchImpl) {
+  if (typeof source.owner !== 'string' || typeof source.repo !== 'string') {
+    return { ok: false, reason: 'invalid-source' }
+  }
+  const ref = String(source.ref ?? '').trim()
+  // ref 本身就是 sha：钉死的不是分支，没有“更新”可查
+  if (isCommitSha(ref) && ref.length === 40) return { ok: true, sha: ref.toLowerCase(), pinned: true }
+  const url = `https://api.github.com/repos/${source.owner}/${source.repo}/commits/${encodeURIComponent(ref === '' ? 'HEAD' : ref)}`
+  const got = await fetchJson(url, fetchImpl)
+  if (!got.ok) return { ok: false, reason: got.reason }
+  const parsed = parseCommitResponse(got.value)
+  return parsed.ok ? { ok: true, sha: parsed.sha, pinned: false } : { ok: false, reason: parsed.reason }
 }
 
 /** 观测失败绝不影响主流程。 */
@@ -174,8 +203,8 @@ export function createMarketHandlers(deps) {
           mode: record.mode,
           targetRoot: record.targetRoot,
           at: record.at,
-          // 同 sha = 装的就是这个版本；不同即上游推了新 commit（只提示，不自动改盘）
-          stale: record.commitSha !== entry.commitSha,
+          // 同 sha = 装的就是这个版本（短 sha 与 40 位完整值算同一个）；不同即上游推了新 commit
+          stale: !sameCommitSha(record.commitSha, entry.commitSha),
           installedSha: record.commitSha,
         },
       }
@@ -260,9 +289,11 @@ export function createMarketHandlers(deps) {
    * - **列目录失败不降级**：限流/断网时把残缺包当完整包卖比拒装糟多了，直接报错让用户重试。
    * - 单个附属资源抓取失败同样中止（预览未写盘，中止零代价）。
    */
-  async function loadSkillBundle(source, entry, adapter) {
+  async function loadSkillBundle(source, entry, adapter, opts = {}) {
+    const jobId = opts.jobId ?? null
     const main = await adapter.resolve(source, entry, { fetchImpl })
     if (!main.ok) return { ok: false, reason: main.reason, message: main.message }
+    throwIfCanceled(jobId)
 
     const skill = { name: entry.name, content: main.content, siblings: [] }
     let skippedSiblings = false
@@ -282,7 +313,10 @@ export function createMarketHandlers(deps) {
       const candidates = all.slice(0, BUNDLE_LIMITS.files)
       if (candidates.length < all.length) truncatedSiblings = true
       let spent = main.bytes ?? 0
+      let done = 0
+      if (jobId !== null) stageJob(jobId, { stage: 'fetch', total: candidates.length })
       for (const path of candidates) {
+        throwIfCanceled(jobId)
         if (spent >= BUNDLE_LIMITS.bytes) {
           truncatedSiblings = true
           break
@@ -292,7 +326,9 @@ export function createMarketHandlers(deps) {
           return { ok: false, reason: 'bundle-incomplete', message: `附属资源 ${path} 抓取失败（未落盘，可重试）` }
         }
         spent += got.bytes ?? 0
+        done += 1
         skill.siblings.push({ path: path.slice(prefix.length), content: got.value })
+        if (jobId !== null) stageJob(jobId, { stage: 'fetch', done, message: path })
       }
     }
     return { ok: true, skill, sha256: main.sha256, bytes: main.bytes, skippedSiblings, truncatedSiblings }
@@ -428,10 +464,49 @@ export function createMarketHandlers(deps) {
 
     const key = `${p.sourceId}\u0000${p.name}\u0000${p.targetSource}`
     if (inFlight.has(key)) {
+      if (body?.async === true) {
+        // 异步模式不去重到别人的 promise 上（那样连 jobId 都给不出来）
+        sendJson(res, 409, { error: 'already-running', sourceId: p.sourceId, name: p.name })
+        return
+      }
       const out = await inFlight.get(key)
       sendJson(res, out.status, { ...out.payload, deduped: true })
       return
     }
+
+    // 异步：远程 copy 安装要打好几次抓取，建 job 后立即返 202，进由面板轮询
+    if (body?.async === true) {
+      const job = createJob({ kind: 'install', label: `${p.sourceLabel}/${p.name}`, sourceId: p.sourceId, name: p.name })
+      if (job === null) {
+        sendJson(res, 429, { error: 'too-many-jobs', message: '同时在跑的安装太多了，等一个结束再试' })
+        return
+      }
+      previews.delete(token)
+      const run = (async () => {
+        try {
+          const out = await runApply({ p, source, adapter, confirm: body?.confirm === true, jobId: job.id })
+          if (out.payload?.ok === true && typeof deps.invalidate === 'function') deps.invalidate()
+          finishJob(job.id, out.payload?.ok === true
+            ? { state: 'done', result: out.payload }
+            : { state: 'failed', reason: out.payload?.error, message: out.payload?.message, result: out.payload })
+          return out
+        } catch (error) {
+          if (error instanceof JobCanceled) {
+            finishJob(job.id, { state: 'canceled', reason: 'canceled', message: '已在写入前取消，盘上零改动' })
+            diag(config, { action: 'market-install-apply', source: source.id, name: p.name, ok: false, reason: 'canceled' })
+            return { status: 409, payload: { error: 'canceled' } }
+          }
+          finishJob(job.id, { state: 'failed', reason: 'write-failed', message: String(error?.message ?? error) })
+          return { status: 500, payload: { error: 'write-failed', message: String(error?.message ?? error) } }
+        } finally {
+          inFlight.delete(key)
+        }
+      })()
+      inFlight.set(key, run)
+      sendJson(res, 202, { ok: true, jobId: job.id, job: getJob(job.id) })
+      return
+    }
+
     const run = runApply({ p, source, adapter, confirm: body?.confirm === true })
     inFlight.set(key, run)
     try {
@@ -444,10 +519,11 @@ export function createMarketHandlers(deps) {
     }
   }
 
-  async function runApply({ p, source, adapter, confirm }) {
+  async function runApply({ p, source, adapter, confirm, jobId = null }) {
     const started = Date.now()
-    const bundle = await loadSkillBundle(source, { name: p.name, pathInRepo: p.pathInRepo, displayName: p.displayName }, adapter)
-    if (!bundle.ok) return { status: statusFor(bundle.reason), payload: { error: bundle.reason } }
+    const bundle = await loadSkillBundle(source, { name: p.name, pathInRepo: p.pathInRepo, displayName: p.displayName }, adapter, { jobId })
+    if (!bundle.ok) return { status: statusFor(bundle.reason), payload: { error: bundle.reason, ...(bundle.message ? { message: bundle.message } : {}) } }
+    stageJob(jobId, { stage: 'audit' })
     // 预览与落盘之间内容变了（上游推送 / 缓存错位）：拒装而不静默采用新内容
     if (bundle.sha256 !== p.sha256) {
       diag(config, { action: 'market-install-apply', source: source.id, name: p.name, ok: false, reason: 'preview-stale' })
@@ -472,6 +548,7 @@ export function createMarketHandlers(deps) {
       skill: { ...bundle.skill, name: decision.finalName },
       targetDir: decision.targetDir,
     })
+    stageJob(jobId, { stage: 'ledger' })
     if (outcome.installed !== true) {
       diag(config, { action: 'market-install-apply', source: source.id, name: p.name, ok: false, reason: outcome.reason })
       return { status: outcome.reason === 'audit-failed' ? 422 : 500, payload: { error: outcome.reason ?? 'install-failed', message: outcome.message, findings: outcome.findings } }
@@ -522,7 +599,167 @@ export function createMarketHandlers(deps) {
     sendJson(res, 200, { ok: true, takenAt: now(), installs: reconcileInstalls(records, snap), rejected })
   }
 
-  return { catalog, item, installPreview, installApply, installs }
+  // ---- POST /market/update-check —— 只读 ref→sha，绝不碰盘 ----
+  async function updateCheck(req, res, body) {
+    const wantSource = String(body?.sourceId ?? '').trim()
+    const { sources } = readSources(config)
+    const { installs: records, rejected } = readInstalls(config)
+    const scoped = wantSource === '' ? records : records.filter(item => item.sourceId === wantSource)
+    if (wantSource !== '' && !sources.some(s => s.id === wantSource)) {
+      sendJson(res, 404, { error: 'source-not-found', sourceId: wantSource })
+      return
+    }
+    if (scoped.length === 0) {
+      sendJson(res, 200, { ok: true, checkedAt: now(), items: [], errors: [], rejected, wrote: false, reason: 'no-installs' })
+      return
+    }
+    if (!canFetch) {
+      sendJson(res, 403, { error: 'fetch-unavailable' })
+      return
+    }
+
+    const errors = []
+    const headBySource = new Map()
+    for (const record of scoped) {
+      if (headBySource.has(record.sourceId)) continue
+      const source = sources.find(s => s.id === record.sourceId)
+      if (source === undefined) {
+        headBySource.set(record.sourceId, { ok: false, reason: 'source-not-found' })
+        continue
+      }
+      headBySource.set(record.sourceId, await headShaOf(source, fetchImpl))
+    }
+
+    const items = scoped.map(record => {
+      const head = headBySource.get(record.sourceId)
+      if (!head.ok) {
+        errors.push({ sourceId: record.sourceId, name: record.name, reason: head.reason })
+        return {
+          name: record.name,
+          sourceId: record.sourceId,
+          sourceLabel: record.sourceLabel ?? '',
+          installedSha: record.commitSha,
+          latestSha: null,
+          stale: null,
+          error: head.reason,
+        }
+      }
+      const cmp = checkUpdate(record.commitSha, head.sha)
+      return {
+        name: record.name,
+        sourceId: record.sourceId,
+        sourceLabel: record.sourceLabel ?? '',
+        mode: record.mode,
+        targetRoot: record.targetRoot,
+        installedSha: record.commitSha,
+        latestSha: head.sha,
+        stale: cmp.ok === true ? cmp.updateAvailable === true : null,
+        ...(head.pinned ? { pinned: true } : {}),
+      }
+    })
+
+    diag(config, { action: 'market-update-check', ok: true, items: items.length, errors: errors.length })
+    sendJson(res, 200, {
+      ok: true,
+      checkedAt: now(),
+      total: items.length,
+      staleCount: items.filter(item => item.stale === true).length,
+      items,
+      errors,
+      rejected,
+      wrote: false,
+    })
+  }
+
+  // ---- POST /market/uninstall —— 按台账逐文件删 ----
+  async function uninstall(req, res, body) {
+    const name = String(body?.name ?? '').trim()
+    const sourceId = String(body?.sourceId ?? '').trim()
+    if (name === '') {
+      sendJson(res, 400, { error: 'name-required' })
+      return
+    }
+    const record = sourceId === ''
+      ? readInstalls(config).installs.find(item => String(item.name).toLowerCase() === name.toLowerCase()) ?? null
+      : findInstall(config, { sourceId, name })
+    if (record === null) {
+      sendJson(res, 404, { error: 'install-not-found', name, sourceId: sourceId || null })
+      return
+    }
+
+    const out = uninstallRecord(config, record, { force: body?.force === true, dryRun: body?.dryRun === true })
+    if (!out.ok) {
+      // 入口已不在盘上（用户手工删了）：台账本来就是孤儿，清掉它才是收口
+      if (out.reason === 'target-missing' && body?.dryRun !== true) {
+        removeInstall(config, { sourceId: record.sourceId, name: record.name })
+        if (typeof deps.invalidate === 'function') deps.invalidate()
+        diag(config, { action: 'market-uninstall', name: record.name, ok: true, reason: 'ledger-only' })
+        sendJson(res, 200, { ok: true, ledgerOnly: true, name: record.name, message: '目录已不在盘上，只清了台账' })
+        return
+      }
+      diag(config, { action: 'market-uninstall', name: record.name, ok: false, reason: out.reason })
+      sendJson(res, statusFor(out.reason), { error: out.reason, message: out.message, kept: out.kept, removed: out.removed })
+      return
+    }
+
+    if (body?.dryRun === true) {
+      sendJson(res, 200, { ok: true, dryRun: true, name: record.name, ...out })
+      return
+    }
+
+    // 有残留（被人改过的文件没删）时**保留台账**：那条记录是用户事后收尾的唯一线索
+    const cleared = out.kept.length === 0
+      ? removeInstall(config, { sourceId: record.sourceId, name: record.name })
+      : { ok: false, reason: 'kept-files' }
+    if (typeof deps.invalidate === 'function') deps.invalidate()
+    diag(config, { action: 'market-uninstall', name: record.name, mode: record.mode, ok: true, removed: out.removed.length, kept: out.kept.length, dirRemoved: out.dirRemoved })
+    sendJson(res, 200, {
+      ok: true,
+      name: record.name,
+      mode: record.mode,
+      removed: out.removed,
+      kept: out.kept,
+      dirRemoved: out.dirRemoved,
+      linkRemoved: out.linkRemoved,
+      ledgerRemoved: cleared.ok === true,
+      ...(out.kept.length > 0 ? { message: `有 ${out.kept.length} 个文件没删（被人改过或已不在）` } : {}),
+    })
+  }
+
+  // ---- GET /market/jobs?id= / POST /market/jobs/cancel ----
+  async function jobs(req, res) {
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    const id = (url.searchParams.get('id') ?? '').trim()
+    if (id !== '') {
+      const job = getJob(id)
+      if (job === null) {
+        sendJson(res, 404, { error: 'job-not-found', id })
+        return
+      }
+      sendJson(res, 200, { ok: true, job })
+      return
+    }
+    sendJson(res, 200, { ok: true, takenAt: now(), jobs: listJobs() })
+  }
+
+  async function jobCancel(req, res, body) {
+    const id = String(body?.id ?? '').trim()
+    if (id === '') {
+      sendJson(res, 400, { error: 'id-required' })
+      return
+    }
+    if (getJob(id) === null) {
+      sendJson(res, 404, { error: 'job-not-found', id })
+      return
+    }
+    if (!requestCancel(id)) {
+      sendJson(res, 409, { error: 'job-not-running', id, job: getJob(id) })
+      return
+    }
+    sendJson(res, 200, { ok: true, job: getJob(id) })
+  }
+
+  return { catalog, item, installPreview, installApply, installs, updateCheck, uninstall, jobs, jobCancel }
 }
 
 /** 逐文件 sha256（台账卸载依此逐条删）。 */

@@ -72,6 +72,9 @@ test('市场区 market 被内联（`0.9.0-rc.0`）：产物含 createMarketSecti
   assert.ok(BUNDLE.includes('dshh-market-row'), '市场区 DOM 标记应随模块进入产物')
   assert.ok(BUNDLE.includes('tabMarket') && BUNDLE.includes('marketCacheAge'), '市场 10 语键应已入 locale')
   assert.ok(BUNDLE.includes('marketCatalog') && BUNDLE.includes('/market/item'), 'api 出口必须随 api.js 内联')
+  assert.ok(BUNDLE.includes('/market/install-apply') && BUNDLE.includes('dshh-mkt-preview'), 'rc.1：异步安装入口与预览卡同在产物里')
+  assert.ok(BUNDLE.includes('/market/update-check') && BUNDLE.includes('/market/jobs') && BUNDLE.includes('dshh-market-installs'),
+    'rc.2：更新/卸载/长任务三个入口与台账区 DOM 标记都已内联')
 })
 
 test('产物顶层无 const/let/class，作用域全部封闭在 IIFE 内', () => {

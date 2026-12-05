@@ -58,6 +58,22 @@ export function serializeSources(sources) {
 }
 
 /**
+ * 两个 sha 是否指同一个提交。
+ *
+ * 为什么要前缀比：仓里允许钉短 sha（`isCommitSha` 认 7–40 位），而 GitHub API 返的是 40 位完整值；
+ * 直接串比会把「装的就是这个版本」误报成「可更新」（真机冒烟实测踩过）。
+ * 判据：短的那个必须是长那个的前缀，且至少 7 位（不够长不配当唯一标识）。
+ */
+export function sameCommitSha(a, b) {
+  const x = String(a ?? '').trim().toLowerCase()
+  const y = String(b ?? '').trim().toLowerCase()
+  if (x === '' || y === '') return false
+  if (x === y) return true
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x]
+  return short.length >= 7 && long.startsWith(short)
+}
+
+/**
  * 比较「已安装的钉死 sha」与「远端最新 sha」。
  * 两者不同即视为有更新 —— 但**不自动同步**，由用户决定。
  */
@@ -69,7 +85,7 @@ export function checkUpdate(installedSha, remoteSha) {
   const remote = remoteSha.toLowerCase()
   return {
     ok: true,
-    updateAvailable: installed !== remote,
+    updateAvailable: !sameCommitSha(installed, remote),
     installedSha: installed,
     remoteSha: remote,
   }

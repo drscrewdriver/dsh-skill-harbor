@@ -182,7 +182,7 @@ test('install-apply：落盘 + 写台账，且不碰任何启停态记录', asyn
 
   // 启停态两本账都不能动（spec 约束 7 / MichengAI#51）
   assert.equal(existsSync(join(h.config.dshHome, 'disabled.json')), false)
-  assert.equal(existsSync(stateFile), false)
+  assert.equal(existsSync(stateFile(h.config)), false, '链接启停态台账（stateFile）不得被动过')
   assert.equal(existsSync(disabledDir(h.rootPath)), false, '安装不得造 .disabled/ 目录')
   assert.ok(statSync(h.rootPath).mtimeMs >= before)
   assert.equal(h.invalidations(), 1, '写后必须 invalidate()')
@@ -264,6 +264,20 @@ test('install-apply：名称不合规按确定性 slug 落名，原名进 displa
   const { installs } = readInstalls(h.config)
   assert.equal(installs[0].name, applied.body.name)
   assert.equal(installs[0].displayName, '文章转PPT底稿')
+})
+
+test('禁用同闸：同名条目在 `.disabled/` 里 → 预览就 409，不等用户确认完再拒', async () => {
+  const h = harness()
+  const q = disabledDir(h.rootPath)
+  mkdirSync(join(q, 'foo'), { recursive: true })
+  writeFileSync(join(q, 'foo', 'SKILL.md'), BODY, 'utf8')
+
+  const out = await preview(h)
+  assert.equal(out.status, 409)
+  assert.equal(out.body.error, 'name-disabled')
+  assert.equal(out.body.previewToken, undefined, '被禁用的条目不能拿到可安装的 token')
+  assert.equal(existsSync(join(h.rootPath, 'foo')), false, '技能目录本身没被碰（`.disabled/` 里的旧条目照旧）')
+  assert.equal(readFileSync(join(q, 'foo', 'SKILL.md'), 'utf8'), BODY)
 })
 
 test('manifest 源没有文件清单：只安 SKILL.md 并明说（不假装装全）', async () => {

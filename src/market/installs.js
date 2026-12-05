@@ -11,10 +11,10 @@
  * 与「从哪装的」是两本账。
  */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync, rmSync, readdirSync, rmdirSync } from 'node:fs'
+import { dirname, join, resolve, sep } from 'node:path'
 
-import { isLinkPath } from '../collect/disable-link.js'
+import { isLinkPath, removeLink } from '../collect/disable-link.js'
 
 const LEDGER_VERSION = 1
 const MODES = new Set(['copy', 'link'])
@@ -149,6 +149,147 @@ export function removeInstall(config, { sourceId, name }) {
   if (next.length === installs.length) return { ok: false, reason: 'not-found' }
   writeInstalls(config, next)
   return { ok: true, removed: installs.length - next.length }
+}
+
+/**
+ * 按台账卸载一个条目（`0.9.0-rc.2`）。**只删我们写过的路径**，
+ * 而且默认不删“被人改过”的文件 —— 用户改过的内容不该被一个卸载按钮顺手带走。
+ *
+ * @param {object} config
+ * @param {object} record 台账记录（已过 `loadRecord` 校验）
+ * @param {{force?:boolean, dryRun?:boolean}} [opts] force=连改过的-sha 不符项一并删
+ * @returns {{ok:boolean, reason?:string, message?:string, removed:string[], kept:string[], dirRemoved:boolean, linkRemoved:boolean}}
+ */
+export function uninstallRecord(config, record, opts = {}) {
+  const { force = false, dryRun = false } = opts
+  const removed = []
+  const kept = []
+  /** 台账记过但已不在盘上的（用户手工删了）：不算「拒删」，不能因此卡住台账。 */
+  const absent = []
+
+  if (record.mode === 'link') {
+    // 链态：只摘入口，目标目录零写入（卸载一个链不该把人家工作目录里的东西带走）
+    if (typeof record.path !== 'string' || record.path === '') {
+      return { ok: false, reason: 'missing-path', removed, kept, dirRemoved: false, linkRemoved: false }
+    }
+    if (dryRun) return { ok: true, dryRun: true, removed: [record.path], kept, dirRemoved: false, linkRemoved: true }
+    const out = removeLink(record.path)
+    if (out?.ok !== true) return { ok: false, reason: out?.reason ?? 'remove-link-failed', removed, kept, dirRemoved: false, linkRemoved: false }
+    return { ok: true, removed: [record.path], kept, dirRemoved: false, linkRemoved: true }
+  }
+
+  const dir = record.path
+  if (typeof dir !== 'string' || dir === '' || !existsSync(dir)) {
+    return { ok: false, reason: 'target-missing', removed, kept, dirRemoved: false, linkRemoved: false }
+  }
+  const base = resolve(dir)
+
+  const files = Array.isArray(record.files) ? record.files : []
+  if (files.length === 0) {
+    // 旧台账没逐文件记账：只在目录除 SKILL.md 外没别的东西时才整删
+    const extra = readdirSync(base, { recursive: true, encoding: 'utf8' })
+      .map(String)
+      .filter(name => name.toLowerCase() !== 'skill.md')
+    if (extra.length > 0) {
+      return {
+        ok: false,
+        reason: 'ledger-incomplete',
+        message: `台账没有文件清单，且目录里有 ${extra.length} 个非 SKILL.md 条目（不猜哪些是我们的）`,
+        removed, kept: extra, dirRemoved: false, linkRemoved: false,
+      }
+    }
+    if (dryRun) return { ok: true, dryRun: true, removed: [join(base, 'SKILL.md'), base], kept, dirRemoved: true, linkRemoved: false }
+    rmSync(base, { recursive: true, force: true })
+    return { ok: true, removed: [join(base, 'SKILL.md'), base], kept, dirRemoved: true, linkRemoved: false }
+  }
+
+  for (const file of files) {
+    const rel = String(file.path ?? '').replace(/\\/g, '/')
+    if (rel === '') continue
+    const abs = resolve(base, rel)
+    // 纵深防御：台账被改过也不能借卸载跳出目录
+    if (abs !== base && !abs.startsWith(base + sep)) {
+      kept.push(rel)
+      continue
+    }
+    if (!existsSync(abs)) {
+      absent.push(rel)
+      continue
+    }
+    if (isLinkPath(abs)) {
+      // 我们把入口写成链接了？不是自己写的手，不碰
+      kept.push(rel)
+      continue
+    }
+    if (!force && typeof file.sha256 === 'string' && file.sha256 !== '') {
+      let actual = null
+      try {
+        actual = createHash('sha256').update(readFileSync(abs)).digest('hex')
+      } catch {
+        actual = 'unreadable'
+      }
+      if (actual !== file.sha256) {
+        kept.push(rel)
+        continue
+      }
+    }
+    if (dryRun) {
+      removed.push(abs)
+      continue
+    }
+    try {
+      unlinkSync(abs)
+      removed.push(abs)
+    } catch (error) {
+      return {
+        ok: false,
+        reason: 'delete-failed',
+        message: String(error?.message ?? error),
+        removed, kept, dirRemoved: false, linkRemoved: false,
+      }
+    }
+  }
+
+  // 先清台账记过的嵌套目录（`templates/` 之类），否则卸完留一层空壳残骸（真机冒烟实测）
+  if (!dryRun && kept.length === 0) {
+    const dirs = [...new Set(files
+      .map(f => dirname(String(f.path ?? '').replace(/\\/g, '/')))
+      .filter(rel => rel !== '.' && rel !== '' && rel !== '/'))]
+      .sort((a, b) => b.split('/').length - a.split('/').length)
+    for (const rel of dirs) {
+      const abs = resolve(base, rel)
+      if (!abs.startsWith(base + sep)) continue
+      try {
+        if (existsSync(abs) && readdirSync(abs).length === 0) rmdirSync(abs)
+      } catch {
+        /* 非空或无权限：交给下面的残留上报 */
+      }
+    }
+  }
+
+  // 目录空了才顺手删；不空就把残留事实上报，让用户自己决定
+  let dirRemoved = false
+  if (!dryRun && kept.length === 0) {
+    const left = readdirSync(base)
+    if (left.length === 0) {
+      try {
+        rmSync(base, { recursive: true, force: true })
+        dirRemoved = true
+      } catch {
+        dirRemoved = false
+      }
+    }
+  }
+
+  if (kept.length > 0 && removed.length === 0 && dirRemoved === false) {
+    return {
+      ok: false,
+      reason: 'nothing-removed',
+      message: '台账里的文件要么被改过要么已不在盘上（未删任何文件）',
+      removed, kept, dirRemoved, linkRemoved: false,
+    }
+  }
+  return { ok: true, removed, kept, absent, dirRemoved, linkRemoved: false, ...(dryRun ? { dryRun: true } : {}) }
 }
 
 /**

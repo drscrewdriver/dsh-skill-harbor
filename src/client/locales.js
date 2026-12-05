@@ -136,6 +136,19 @@ const zh = {
   marketApplying: '安装中…',
   marketInstallDone: '安装完成',
   marketInstallFail: '安装被拒',
+  /* market ops (0.9.0-rc.2) */
+  marketInstalledTitle: '已安装',
+  marketCheckUpdates: '检查更新',
+  marketUpdating: '检查中…',
+  marketNoInstalls: '还没有从市场安装的条目',
+  marketUninstall: '卸载',
+  marketUninstallArm: '再点一次确认卸载',
+  marketUninstallDone: '已卸载',
+  marketUninstallKept: '有文件未删（被改过）',
+  marketJobRunning: '安装进行中',
+  marketJobCancel: '取消安装',
+  marketJobCanceled: '已取消，未写入',
+  marketStaleTo: '可更新到',
 }
 
 const en = {
@@ -268,6 +281,19 @@ const en = {
   marketApplying: 'Installing…',
   marketInstallDone: 'Install complete',
   marketInstallFail: 'Install blocked',
+  /* market ops (0.9.0-rc.2) */
+  marketInstalledTitle: 'Installed',
+  marketCheckUpdates: 'Check for updates',
+  marketUpdating: 'Checking…',
+  marketNoInstalls: 'Nothing installed from the market yet',
+  marketUninstall: 'Uninstall',
+  marketUninstallArm: 'Click again to confirm removal',
+  marketUninstallDone: 'Removed',
+  marketUninstallKept: 'Some files kept (edited)',
+  marketJobRunning: 'Install in progress',
+  marketJobCancel: 'Cancel install',
+  marketJobCanceled: 'Canceled, nothing written',
+  marketStaleTo: 'Update to',
 }
 
 const ja = {
@@ -400,6 +426,19 @@ const ja = {
   marketApplying: 'インストール中…',
   marketInstallDone: 'インストール完了',
   marketInstallFail: 'インストール拒否',
+  /* market ops (0.9.0-rc.2) */
+  marketInstalledTitle: 'インストール済み',
+  marketCheckUpdates: '更新を確認',
+  marketUpdating: '確認中…',
+  marketNoInstalls: '市場からインストール済みなし',
+  marketUninstall: 'アンインストール',
+  marketUninstallArm: 'もう一度クリックで削除確定',
+  marketUninstallDone: '削除しました',
+  marketUninstallKept: '一部のファイルは残りました（変更あり）',
+  marketJobRunning: 'インストール実行中',
+  marketJobCancel: 'インストールを中止',
+  marketJobCanceled: '中止しました（書込なし）',
+  marketStaleTo: '更新先',
 }
 
 const ko = {
@@ -532,6 +571,19 @@ const ko = {
   marketApplying: '설치 중…',
   marketInstallDone: '설치 완료',
   marketInstallFail: '설치 차단',
+  /* market ops (0.9.0-rc.2) */
+  marketInstalledTitle: '설치됨',
+  marketCheckUpdates: '업데이트 확인',
+  marketUpdating: '확인 중…',
+  marketNoInstalls: '시장 설치 항목 없음',
+  marketUninstall: '제거',
+  marketUninstallArm: '다시 클릭해 제거 확인',
+  marketUninstallDone: '제거됨',
+  marketUninstallKept: '일부 파일 유지됨(수정됨)',
+  marketJobRunning: '설치 진행 중',
+  marketJobCancel: '설치 취소',
+  marketJobCanceled: '취소됨(기록 없음)',
+  marketStaleTo: '업데이트 대상',
 }
 
 const fr = {
@@ -664,6 +716,19 @@ const fr = {
   marketApplying: 'Installation…',
   marketInstallDone: 'Installation terminée',
   marketInstallFail: 'Installation refusée',
+  /* market ops (0.9.0-rc.2) */
+  marketInstalledTitle: 'Installés',
+  marketCheckUpdates: 'Rechercher des mises à jour',
+  marketUpdating: 'Vérification…',
+  marketNoInstalls: 'Aucune installation depuis le marché',
+  marketUninstall: 'Désinstaller',
+  marketUninstallArm: 'Cliquer encore pour retirer',
+  marketUninstallDone: 'Retiré',
+  marketUninstallKept: 'Certains fichiers restent (modifiés)',
+  marketJobRunning: 'Installation en cours',
+  marketJobCancel: 'Arrêter installation',
+  marketJobCanceled: 'Interrompu, aucune écriture',
+  marketStaleTo: 'Mettre à jour vers',
 }
 
 const de = {
@@ -796,6 +861,19 @@ const de = {
   marketApplying: 'Installation läuft…',
   marketInstallDone: 'Installation fertig',
   marketInstallFail: 'Installation blockiert',
+  /* market ops (0.9.0-rc.2) */
+  marketInstalledTitle: 'Installiert',
+  marketCheckUpdates: 'Nach Updates suchen',
+  marketUpdating: 'Prüfung…',
+  marketNoInstalls: 'Noch nichts aus dem Markt installiert',
+  marketUninstall: 'Deinstallieren',
+  marketUninstallArm: 'Erneut klicken zum Deinstallieren',
+  marketUninstallDone: 'Deinstalliert',
+  marketUninstallKept: 'Einige Dateien bleiben (bearbeitet)',
+  marketJobRunning: 'Installation läuft',
+  marketJobCancel: 'Installation abbrechen',
+  marketJobCanceled: 'Abgebrochen, nichts geschrieben',
+  marketStaleTo: 'Aktualisieren auf',
 }
 
 const it = {
@@ -928,6 +1006,19 @@ const it = {
   marketApplying: 'Installazione…',
   marketInstallDone: 'Installazione completata',
   marketInstallFail: 'Installazione bloccata',
+  /* market ops (0.9.0-rc.2) */
+  marketInstalledTitle: 'Installati',
+  marketCheckUpdates: 'Controlla aggiornamenti',
+  marketUpdating: 'Verifica…',
+  marketNoInstalls: 'Nessun elemento installato dal market',
+  marketUninstall: 'Disinstalla',
+  marketUninstallArm: 'Clicca di nuovo per disinstallare',
+  marketUninstallDone: 'Disinstallato',
+  marketUninstallKept: 'Alcuni file conservati (modificati)',
+  marketJobRunning: 'Installazione in corso',
+  marketJobCancel: 'Annulla installazione',
+  marketJobCanceled: 'Annullato, nulla scritto',
+  marketStaleTo: 'Aggiorna a',
 }
 
 const ru = {
@@ -1060,6 +1151,19 @@ const ru = {
   marketApplying: 'Установка…',
   marketInstallDone: 'Установлено',
   marketInstallFail: 'Установка отклонена',
+  /* market ops (0.9.0-rc.2) */
+  marketInstalledTitle: 'Установлено',
+  marketCheckUpdates: 'Проверить обновления',
+  marketUpdating: 'Проверка…',
+  marketNoInstalls: 'Нет установленных из каталога',
+  marketUninstall: 'Удалить',
+  marketUninstallArm: 'Кликните ещё раз для удаления',
+  marketUninstallDone: 'Удалено',
+  marketUninstallKept: 'Некоторые файлы оставлены (изменены)',
+  marketJobRunning: 'Установка выполняется',
+  marketJobCancel: 'Отменить установку',
+  marketJobCanceled: 'Отменено, ничего не записано',
+  marketStaleTo: 'Обновить до',
 }
 
 const es = {
@@ -1192,6 +1296,19 @@ const es = {
   marketApplying: 'Instalando…',
   marketInstallDone: 'Instalación completa',
   marketInstallFail: 'Instalación bloqueada',
+  /* market ops (0.9.0-rc.2) */
+  marketInstalledTitle: 'Instalados',
+  marketCheckUpdates: 'Comprobar actualizaciones',
+  marketUpdating: 'Comprobando…',
+  marketNoInstalls: 'Sin instalaciones desde el mercado',
+  marketUninstall: 'Desinstalar',
+  marketUninstallArm: 'Clic de nuevo para desinstalar',
+  marketUninstallDone: 'Desinstalado',
+  marketUninstallKept: 'Algunos archivos quedan (editados)',
+  marketJobRunning: 'Instalación en curso',
+  marketJobCancel: 'Cancelar instalación',
+  marketJobCanceled: 'Cancelado, sin escritura',
+  marketStaleTo: 'Actualizar a',
 }
 
 const pt = {
@@ -1324,6 +1441,19 @@ const pt = {
   marketApplying: 'Instalando…',
   marketInstallDone: 'Instalação concluída',
   marketInstallFail: 'Instalação bloqueada',
+  /* market ops (0.9.0-rc.2) */
+  marketInstalledTitle: 'Instalados',
+  marketCheckUpdates: 'Verificar atualizações',
+  marketUpdating: 'Verificando…',
+  marketNoInstalls: 'Nada instalado do mercado',
+  marketUninstall: 'Desinstalar',
+  marketUninstallArm: 'Clique de novo para desinstalar',
+  marketUninstallDone: 'Desinstalado',
+  marketUninstallKept: 'Alguns arquivos ficaram (editados)',
+  marketJobRunning: 'Instalação em andamento',
+  marketJobCancel: 'Cancelar instalação',
+  marketJobCanceled: 'Cancelado, nada gravado',
+  marketStaleTo: 'Atualizar para',
 }
 
 export const LOCALES = { zh, en, ja, ko, fr, de, it, ru, es, pt }

@@ -92,3 +92,15 @@
 | 预览警告文案「安装将按 slug 落名」 | 改为「建议 slug」 | drop / import 传 `slug:false`，非合规名是**拒装**而不是改名；原措辞对这两条路是假承诺。市场路径的改名事实由 `entry.renamed`+`finalName` 单独上桌 |
 | 面板：装过的条目仍给可点的预览按钮 | 台账命中即锁住按钮 + tooltip 说明 | apply 侧同名必 409（放置闸），可点即死路；「更新」属 rc.2 |
 | `installed.stale=true` 是否可以自动改盘 | 只提示不改盘 | 更新需要用户确认（rc.2 的 update-check 才做），市场线不做静默写入 |
+
+---
+
+## 9. 实现期勘误（`0.9.0-rc.2` 落地时回填，2026-12-06）
+
+| 纸面说法 | 实现结论 | 证据与理由 |
+|---|---|---|
+| spec 接口表：`GET /market/jobs/<jobId>` | 改 `GET /market/jobs?id=`（列表同一入口），取消 `POST /market/jobs/cancel {id}` | 宿主 `webServer.register` 按**绝对路径**去重、无参数段先例（本仓注释「同一路径只能注册一次」），路径段方案要么加前缀匹配要么改注册器；query 与既有 `/market/item?sourceId=` 同形，零新增机制 |
+| tasks 3.3 验证：「取消 → 临时目录被清理」 | 断言改为「目标根无该条目 + 台账无残留」 | 市场安装路径不落临时目录（`zip.js` 只在归档导入线用；远程条目正文全程在内存，审计通过才写盘）。旧断言在测一个不存在的对象，新断言更严格 |
+| checklist：「上游推进但 fingerprint 未变 → 标 up-to-date」 | 新鲜度判据是 **commitSha**（前缀比），`fingerprint`/`modified` 只表示**本地被编辑** | sha 是「上游有没有新提交」的唯一权威；frontmatter fingerprint 相同不代表 sha 相同（改别的文件也会推 sha）。真机实测：源钉 `c82f95bc9d`、API 返 `c82f95bc9d4671…`，串比误报「可更新」→ 新增 `sameCommitSha`（<7 位不放行） |
+| 卸载 = 删目录 | 按台账 `files[]` 逐条删；被改过的默认保留；缺清单宁可不删 | 只有 sha 的台账无法区分「我们写的」与「用户手写的」，整目录删会带走用户文件（`installs.js` 头注的原始动机）。真机复测：带 `templates/` 的技能卸完留空壳 → 补「自底向上清空目录」，复测 `dirRemoved=true` |
+| 禁用同闸只在 apply 生效 | `previewSkillInstall` 也查 `.disabled/` 四键 → 预览即 409 `name-disabled` | 让用户走完确认才收到拒答是假通过；闸提到预览期，apply 仍保留同一判（纵深防御不撤） |

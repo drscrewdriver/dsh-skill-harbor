@@ -263,6 +263,7 @@ function injectStyles() {
     .dshh-mkt-preview-list { margin: 0; padding-left: 18px; font-size: 11px; opacity: 0.85; }
     .dshh-mkt-warns { margin: 2px 0; padding-left: 18px; font-size: 11px; color: #ff9800; }
     .dshh-mkt-actions { display: flex; gap: 6px; align-items: center; }
+    .dshh-market-installs { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--dsw-alias-border, #3334); padding-top: 8px; }
     .dshh-state-unknown { background: var(--dsw-alias-surface, #9e9e9e33); color: var(--dsw-alias-text-secondary, #9e9e9e); }
   `
   document.head.appendChild(style)

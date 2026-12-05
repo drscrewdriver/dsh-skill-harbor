@@ -1,5 +1,5 @@
 /**
- * 面板「市场」区（`0.9.0-rc.0` 只读浏览，`0.9.0-rc.1` 接安装）。
+ * 面板「市场」区（`0.9.0-rc.0` 只读浏览，`rc.1` 接安装，`rc.2` 接更新/卸载/长任务）。
  *
  * 与 dropzone 同属 panel 的子组件，规矩一样：
  * - **无顶层 import**（`scripts/build-client.mjs` 按拓扑内联进同一个 IIFE）；
@@ -15,6 +15,8 @@ export function createMarketSection(options = {}) {
   const api = options.api
   const t = options.t || {}
   const doc = options.document ?? (typeof document !== 'undefined' ? document : null)
+  /** 进度的轮询间隔：真实环境 400ms 够跟手；单测传 0 免等。 */
+  const pollMs = Number.isFinite(options.pollMs) ? options.pollMs : 400
 
   const state = {
     loading: false,
@@ -33,12 +35,21 @@ export function createMarketSection(options = {}) {
     armed: false,
     applying: false,
     message: null,
+    // 台账 / 更新 / 长任务（rc.2）
+    installs: [],
+    installsLoading: false,
+    installsError: null,
+    updates: {},
+    updating: false,
+    armedUninstall: null,
+    job: null,
   }
 
   const node = mk('div', { className: 'dshh-market' })
   const toolbar = mk('div', { className: 'dshh-toolbar' })
   const previewBox = mk('div', { className: 'dshh-mkt-preview-wrap' })
   const listBox = mk('div', { className: 'dshh-market-list' })
+  const installsBox = mk('div', { className: 'dshh-market-installs' })
   const detailBox = mk('div', { className: 'dshh-market-detail' })
 
   const search = mk('input', {
@@ -53,12 +64,15 @@ export function createMarketSection(options = {}) {
 
   const sourceSel = mk('select', { className: 'dshh-select' })
   const refreshBtn = mk('button', { className: 'dshh-btn', text: t.marketRefresh || 'refresh' })
-  refreshBtn.addEventListener('click', () => void load({ refresh: true }))
+  refreshBtn.addEventListener('click', () => load({ refresh: true }))
+
+  const updateBtn = mk('button', { className: 'dshh-btn', text: t.marketCheckUpdates || 'updates' })
+  updateBtn.addEventListener('click', () => checkUpdates())
 
   const statusLine = mk('div', { className: 'dshh-market-status' })
 
-  toolbar.append(search, sourceSel, refreshBtn)
-  node.append(toolbar, statusLine, previewBox, listBox, detailBox)
+  toolbar.append(search, sourceSel, refreshBtn, updateBtn)
+  node.append(toolbar, statusLine, previewBox, listBox, installsBox, detailBox)
 
   function mk(tag, props = {}, children = []) {
     const elx = doc.createElement(tag)
@@ -159,7 +173,7 @@ export function createMarketSection(options = {}) {
         mk('button', {
           className: 'dshh-btn',
           text: t.marketDetails || 'details',
-          onClick: () => void openDetail(entry),
+          onClick: () => openDetail(entry),
         }),
         (doc ?? (typeof document !== 'undefined' ? document : null))?.createTextNode?.(' ') ?? mk('span', { text: ' ' }),
         mk('button', {
@@ -169,7 +183,7 @@ export function createMarketSection(options = {}) {
           // 台账命中的条目先锁住：同名重装必定 409，而「更新」是 rc.2 的事
           disabled: Boolean(entry.installed) || state.previewLoading === true,
           title: entry.installed ? (t.marketInstallSoon || '') : '',
-          onClick: () => void openPreview(entry),
+          onClick: () => openPreview(entry),
         }),
       ])
       return row
@@ -249,15 +263,24 @@ export function createMarketSection(options = {}) {
         ? (t.marketApplying || '…')
         : (needsConfirm && !state.armed ? (t.marketConfirmArm || 'confirm?') : (t.marketConfirmYes || 'install')),
       disabled: state.applying,
-      onClick: () => void applyInstall(),
+      onClick: () => applyInstall(),
     })
+    // 进度的真相只有 job 表知道：把 stage 与 done/total 原样上桌，不编百分比
+    const prog = state.job?.progress ?? {}
+    const jobLine = state.job !== null
+      ? mk('div', { className: 'dshh-market-desc', text: `${t.marketJobRunning || 'running'} · ${state.job.stage ?? ''} ${prog.done ?? 0}/${prog.total ?? 0}` })
+      : mk('span', {})
+    const cancelBtn = state.applying === true && state.job !== null
+      ? mk('button', { className: 'dshh-btn', text: t.marketJobCancel || 'cancel job', onClick: () => cancelJob() })
+      : null
     const actions = mk('div', { className: 'dshh-mkt-actions' }, [
       confirmBtn,
+      cancelBtn,
       mk('button', { className: 'dshh-btn', text: t.marketConfirmNo || 'cancel', onClick: () => closePreview(), disabled: state.applying ? 'disabled' : undefined }),
       state.message !== null ? mk('span', { className: 'dshh-drop-msg', text: state.message }) : mk('span', {}),
     ])
 
-    previewBox.replaceChildren(mk('div', { className: 'dshh-mkt-preview' }, [head, renamed, files, warns, actions]))
+    previewBox.replaceChildren(mk('div', { className: 'dshh-mkt-preview' }, [head, renamed, files, warns, jobLine, actions]))
   }
 
   function closePreview() {
@@ -268,6 +291,7 @@ export function createMarketSection(options = {}) {
 
   /**
    * 落盘。warn 档未上膛时第一次点击只置 `armed`（自绘二次确认），不发请求。
+   * rc.2 起走异步：拿 `jobId` 后轮询进度，卡片挂在上面直到任务收尾（期间可取消）。
    */
   async function applyInstall() {
     const pv = state.preview
@@ -278,15 +302,20 @@ export function createMarketSection(options = {}) {
       return
     }
     state.applying = true
+    state.message = null
     renderPreview()
     let done = false
     try {
-      const out = await api.marketInstallApply({ previewToken: pv.previewToken, confirm: pv.needsConfirm === true })
-      done = out?.ok === true
-      state.message = done ? (t.marketInstallDone || 'done') : (out?.error ?? 'failed')
-      if (done) {
-        state.preview = null
-        state.armed = false
+      const out = await api.marketInstallApply({ previewToken: pv.previewToken, confirm: pv.needsConfirm === true, async: true })
+      if (out?.jobId === undefined) throw new Error(out?.error ?? 'apply-failed')
+      const job = await pollJob(out.jobId)
+      if (job.state === 'done') {
+        done = true
+        state.message = t.marketInstallDone || 'done'
+      } else if (job.state === 'canceled') {
+        state.message = t.marketJobCanceled || 'canceled'
+      } else {
+        state.message = job.reason ?? job.message ?? 'failed'
       }
     } catch (error) {
       // 409 preview-stale 等：保留卡片让用户看见被拒原因，只重置上膛
@@ -294,10 +323,150 @@ export function createMarketSection(options = {}) {
       state.armed = false
     }
     state.applying = false
+    state.job = null
+    if (done) {
+      state.preview = null
+      state.armed = false
+      renderPreview()
+      // 装完重拉目录：台账合并出的 `installed` 彽章靠这一次刷新体现
+      await load()
+    } else {
+      renderPreview()
+      renderList()
+      await loadInstalls()
+    }
+  }
+  
+  /** 轮询长任务进度；终态前每 `pollMs`（默认 400ms）重画一次进度行（不起常驻定时器，跟着这次安装走）。 */
+  async function pollJob(id, limit = 300) {
+    for (let i = 0; i < limit; i += 1) {
+      const got = await api.marketJob(id)
+      const job = got?.job ?? null
+      state.job = job
+      renderPreview()
+      if (job === null) throw new Error('job-not-found')
+      if (job.state !== 'running') return job
+      await new Promise(resolve => setTimeout(resolve, pollMs))
+    }
+    return state.job ?? { state: 'running' }
+  }
+  
+  async function cancelJob() {
+    const job = state.job
+    if (job === null || job.id === undefined) return
+    try {
+      await api.marketJobCancel(job.id)
+      state.message = t.marketJobCanceled || 'canceled'
+    } catch (error) {
+      state.message = error?.message ?? String(error)
+    }
     renderPreview()
-    // 装完重拉目录：台账合并出的 `installed` 徽章靠这一次刷新体现
-    if (done) void load()
-    else renderList()
+  }
+  
+  // ---------------------------------------------------------------- 台账区（rc.2）
+  async function loadInstalls() {
+    state.installsLoading = true
+    state.installsError = null
+    renderInstalls()
+    try {
+      const got = await api.marketInstalls()
+      state.installs = got?.installs ?? []
+    } catch (error) {
+      state.installs = []
+      state.installsError = error?.message ?? String(error)
+    }
+    state.installsLoading = false
+    renderInstalls()
+  }
+  
+  async function checkUpdates() {
+    state.updating = true
+    updateBtn.textContent = t.marketUpdating || 'checking…'
+    updateBtn.setAttribute('disabled', 'true')
+    renderInstalls()
+    try {
+      const got = await api.marketUpdateCheck({})
+      const map = {}
+      for (const item of got?.items ?? []) map[String(item.name).toLowerCase()] = item
+      state.updates = map
+      state.message = null
+    } catch (error) {
+      state.message = error?.message ?? String(error)
+    }
+    state.updating = false
+    updateBtn.textContent = t.marketCheckUpdates || 'updates'
+    updateBtn.removeAttribute('disabled')
+    renderInstalls()
+  }
+  
+  function renderInstalls() {
+    const head = mk('div', { className: 'dshh-dup-heading', text: t.marketInstalledTitle || 'installed' })
+    if (state.installsLoading) {
+      installsBox.replaceChildren(head, mk('div', { className: 'dshh-empty', text: t.loading || '…' }))
+      return
+    }
+    if (state.installsError !== null) {
+      installsBox.replaceChildren(head, mk('div', { className: 'dshh-empty', text: state.installsError }))
+      return
+    }
+    if (state.installs.length === 0) {
+      installsBox.replaceChildren(head, mk('div', { className: 'dshh-empty', text: t.marketNoInstalls || '—' }))
+      return
+    }
+  
+    const rows = state.installs.map(record => {
+      const name = String(record.name ?? '')
+      const upd = state.updates[name.toLowerCase()]
+      const badges = [mk('span', { className: 'dshh-state', text: record.mode ?? 'copy' })]
+      if (record.orphan === true) badges.push(mk('span', { className: 'dshh-state dshh-state-fail', text: 'orphan' }))
+      if ((record.modifiedCount ?? 0) > 0) badges.push(mk('span', { className: 'dshh-state dshh-state-warn', text: `edited:${record.modifiedCount}` }))
+      if (upd?.stale === true) badges.push(mk('span', { className: 'dshh-state dshh-state-warn', text: `${t.marketStaleTo || 'update'} → ${String(upd.latestSha ?? '').slice(0, 8)}` }))
+      else if (upd !== undefined && upd.stale === false) badges.push(mk('span', { className: 'dshh-state dshh-state-ok', text: 'latest' }))
+      else if (upd?.error !== undefined) badges.push(mk('span', { className: 'dshh-state dshh-state-unknown', text: upd.error }))
+  
+      const armed = state.armedUninstall === name
+      const actions = mk('div', { className: 'dshh-mkt-actions' }, [
+        mk('button', {
+          className: `dshh-btn ${armed ? 'dshh-btn-primary' : ''}`.trim(),
+          text: armed ? (t.marketConfirmYes || 'confirm') : (t.marketUninstall || 'uninstall'),
+          title: armed ? (t.marketUninstallArm || '') : '',
+          onClick: () => uninstallOne(record),
+        }),
+        state.message !== null && armed === false ? mk('span', { className: 'dshh-drop-msg', text: state.message }) : mk('span', {}),
+      ])
+  
+      return mk('div', { className: 'dshh-market-row' }, [
+        mk('div', { className: 'dshh-market-name' }, [
+          mk('strong', { text: record.displayName || name }),
+          mk('span', { className: 'dshh-dup-meta', text: ` ${name} @ ${record.sourceLabel || record.sourceId || ''} · ${record.targetRoot ?? ''}` }),
+        ]),
+        mk('div', { className: 'dshh-market-badges' }, badges),
+        actions,
+      ])
+    })
+    installsBox.replaceChildren(head, ...rows)
+  }
+  
+  /** 卸载同样两步（默认不 force：被改过的文件后端会自己留着）。 */
+  async function uninstallOne(record) {
+    const name = String(record.name ?? '')
+    if (state.armedUninstall !== name) {
+      state.armedUninstall = name
+      renderInstalls()
+      return
+    }
+    state.armedUninstall = null
+    try {
+      const out = await api.marketUninstall({ name, sourceId: record.sourceId })
+      state.message = out?.kept?.length > 0
+        ? `${t.marketUninstallKept || 'kept'}: ${out.kept.join(', ')}`
+        : (t.marketUninstallDone || 'removed')
+      if (out?.ledgerRemoved !== true && out?.kept?.length > 0) state.armedUninstall = null
+    } catch (error) {
+      state.message = error?.message ?? String(error)
+    }
+    await loadInstalls()
+    await load()
   }
 
   async function openDetail(entry) {
@@ -352,6 +521,8 @@ export function createMarketSection(options = {}) {
       renderStatus()
       renderList()
       renderDetail()
+      // 台账区跟着目录走（卸载后两边必须一致，不单独加刷新钮）
+      await loadInstalls()
     } catch (error) {
       state.loading = false
       state.error = error.message
@@ -359,5 +530,5 @@ export function createMarketSection(options = {}) {
     }
   }
 
-  return { node, load, state }
+  return { node, load, state, loadInstalls, checkUpdates }
 }

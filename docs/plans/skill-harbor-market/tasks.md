@@ -48,16 +48,17 @@
       · 验证：npm `rc=0.9.0-rc.1`；`gh release view v0.9.0-rc.1` 为 Pre-release 且正文非空壳
 
 ## Phase 3: 更新 / 卸载 / 长任务（`0.9.0-rc.2`）
-- [ ] task_3.1: `POST /market/update-check` — 只读 `ref→sha`，批量返回 `{name, stale, latestSha}`
-      · 验证：三文件 mtime 不变
-- [ ] task_3.2: `POST /market/uninstall` — copy 删目录 / link `removeLink`，目标零写入
-      · 验证：link 卸载后目标 `SKILL.md` 仍可读
-- [ ] task_3.3: job 表 + `GET /market/jobs/<id>`、`POST …/cancel`（仅 copy/远程使用）
-      · 验证：8MB 仓库安装中取消 → 临时目录被清理，台账无残留
-- [ ] task_3.4: 更新/卸载/取消 三处写后 `invalidate()` + 面板刷新
-      · 验证：`skills/change` 计数 > 0
-- [ ] task_3.5: 收口 `0.9.0-rc.2`：版本 + CHANGELOG + `check-release` + tag `v0.9.0-rc.2` + push 触发发布
-      · 验证：npm `rc=0.9.0-rc.2`；Release Pre-release；三件套终态写回 `version-ladder.md` §7
+- [x] task_3.1: `POST /market/update-check` — 只读 `ref→sha`，批量返回 `{name, stale, latestSha}`
+      · 验证：三文件 mtime 不变 ✅（单测 `mtimes()` 对照 + 真机 `update-check 200 / fetches=1 / 三处 mtime 未变 / invalidate=0`；ref 是 40 位 sha 时 `pinned` 且零网络）
+      · 真机另抓出「缩写 sha vs 40 位完整值」串比误报 stale → 新增 `sameCommitSha` 前缀判同，见 findings §9
+- [x] task_3.2: `POST /market/uninstall` — copy 按台账 `files[]` 逐条删 / link `removeLink`，目标零写入
+      · 验证：link 卸载后目标 `SKILL.md` 逐字节仍可读 ✅；被改过的文件默认 `kept` 且台账不清（`force` 才删净）；缺 `files[]` 的旧台账 + 目录有额外文件 → 409 `ledger-incomplete` 零删除；真机带 `templates/` 子目录的条目卸完 `dirRemoved=true` 不留空壳
+- [x] task_3.3: job 表 + `GET /market/jobs?id=`、`POST /market/jobs/cancel`（仅 copy/远程使用）
+      · 验证：取消后目标根无该条目 + 台账零残留 ✅（市场路径不落临时目录，取消发生在抓取阶段之间 → 零字节写盘，见 findings §9 的路径与措辞调整）；槽位满 429 `too-many-jobs` 且不半开任务
+- [x] task_3.4: 卸载/异步安装收尾后 `invalidate()` + 面板刷新（`update-check` 只读，**不** invalidate）
+      · 验证：单测计 `invalidate()` 次数（安装 1 / 卸载 1 / 取消 0）；面板卸载与安装收尾都 `await load()` 重拉目录 + 台账两侧；真机 `invalidate` 累计 2
+- [x] task_3.5: 收口 `0.9.0-rc.2`：版本 + CHANGELOG + `check-release` + tag `v0.9.0-rc.2`（push 见下）
+      · 验证：npm `rc=0.9.0-rc.2`；Release Pre-release；三件套终态写回 `version-ladder.md` §7（本地已 tag，push 待确认）
 
 ## Phase 4: 第三方目录（可选，`0.9.0-rc.3`；无真实需求则整版跳过不占号）
 - [ ] task_4.1: `src/market/registry.js` — 第三方目录适配器（SkillHub/ClawHub/ModelScope），字段缺失即丢

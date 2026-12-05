@@ -1,4 +1,26 @@
 # Changelog
+## 0.9.0-rc.2 — 2026-12-06 · **市场更新检查 / 按台账卸载 / 长任务与取消（预发）**
+
+> 「skill-harbor 市场线」Phase 3（tasks 3.1–3.4）。本版新增两条写盘路径（卸载、异步安装收尾），全部走 `invalidate()`；`update-check` 全程只读，由单测与真机 mtime 对照双重钉死。
+
+**新增**
+- `src/market/jobs.js`：**内存态长任务表**（不落盘）。只有远程 copy 安装建 job —— 本地操作毫秒级，套轮询只会把已完成的表格变成断言负担（与 drop spec 的 P0.5 改判同源）。`state ∈ running/done/failed/canceled`，`stage ∈ queued/fetch/audit/write/ledger/done`，进度只报 `done/total` 计数，**不编百分比**。活动槽位上限 8（超了 429 `too-many-jobs`，不排队不静默丢弃），终态保留 10 分钟后随下次建任务顺手扫掉。
+  - **取消语义写实账**：市场路径不用临时目录，正文全程在内存，取消只在抓取阶段之间生效 → 命中时**零字节落盘**，既不需要「清临时目录」也不需要回滚台账；写完之后不谈撤销（本版本不给这个入口）。
+- `POST /market/update-check {sourceId?}`：只读 `ref → sha`（一次 `commits/<ref>` 抓取/源），批量返 `{name, installedSha, latestSha, stale, mode, targetRoot}`；某源抓不到只让该源进 `errors[]` 并把 `stale:null` 说实话，**不把「不知道」写成「没更新」**；ref 本身就是 40 位 sha 时直接判 `pinned`，零网络。响应带 `wrote:false`。
+- `POST /market/uninstall {name, sourceId?, force?, dryRun?}`：**按台账 `files[]` 逐条删**，不是整目录 `rm -rf`。默认不删「内容与我们写过的 sha 不符」的文件（用户改过的东西不该被一个卸载按钮顺手带走），这类进 `kept[]` 并**保留台账**；`force:true` 才删净。link 态走 `removeLink` 只摘入口，目标目录零写入。台账没有 `files[]`（旧记录）且目录里除 SKILL.md 还有别的东西 → 409 `ledger-incomplete`，宁可不删也不猜。入口已被手工删掉 → 200 `ledgerOnly`（清台账即收口）。
+- `GET /market/jobs?id=`、`POST /market/jobs/cancel {id}`；`POST /market/install-apply` 新增 `async:true` → 202 立返 `{jobId}`，进度/取消都走 job 表（同步路径行为不变）。
+- `src/client/market.js`：**已装区**（`dshh-market-installs`）—— mode 徽章、`orphan`、`edited:<n>`、检查更新后的「可更新到 <sha8>」；卸载同样两步（后端不 force，改过的自己留着）；安装卡改成异步 + 进度行 + 「取消安装」按钮，收尾后重拉目录与台账两侧对齐。
+- `src/client/api.js`：`marketUpdateCheck` / `marketUninstall` / `marketJob` / `marketJobCancel`；10 语新键 ×12。
+- `src/market/source.js`：导出 `sameCommitSha(a, b)`（短 sha 与 40 位完整值按前缀判同），`checkUpdate` 与 catalog 的 `installed.stale` 都改用它。
+
+**真机冒烟抓出的第三、四处真问题**（单测注入桩同样盖不到）
+1. **`stale` 误报**：源里钉的是缩写 sha（`c82f95bc9d`，`isCommitSha` 允许 7–40 位），GitHub 返的是 40 位完整值，直接串比 → 真机 update-check 把「装的就是这个版本」报成「可更新」。改为前缀判同（<7 位不放行），补 2 条回归用例。
+2. **卸载留空壳**：带子目录附属资源的技能（`templates/viewer.html`）卸完只剩一个空的 `templates/` 目录，`dirRemoved:false`。现按台账里的相对目录**自底向上清空目录**再判条目目录；真机复测 `dirRemoved=true`、目标根目录已空。
+
+**测试**：330 → **352 全绿**（+22：`tests/market-ops.test.mjs` 18 例、`tests/market-panel.test.mjs` +3 例、`tests/market-install.test.mjs` +1 例）。钉死项：update-check 三处 mtime（`sources.json`/`installs.json`/目标根）不变 + `wrote:false` + 零 invalidate；取消后目录无该条目且台账无残留；job 槽位满 → 429 且**不半开一个任务**；dryRun 不动盘；被改过的文件默认保留 + 台账不清、`force` 才删净；link 卸载后目标 `SKILL.md` 逐字节仍可读；旧台账缺清单 → 409 零删除。
+
+**真机冒烟**（`.tempscript/mkt-rt-rc2.mjs` / `mkt-rt-rc2-nested.mjs`，复用 rc.1 的临时 dshHome，全程不碰真实 profile）：`update-check` 200、1 次 API 抓取、`invalidate=0`、三处 mtime 未变、短 sha 修正后 `stale:false`；`install-apply(async)` 202 拿 `jobId` → 立即取消 → job `canceled`、目标根无该条目、台账 0 条；同步安装 `algorithmic-art` 200 落 4 文件（含 `templates/` 两件套）→ `dryRun` 200 且文件仍在 → 真卸 200 `dirRemoved=true`、目标根清空、台账 0、`invalidate` 累计 2。
+
 ## 0.9.0-rc.1 — 2026-12-06 · **市场安装：预览 / 落盘 / 台账 + 面板安装卡（预发）**
 
 > 「skill-harbor 市场线」Phase 2（tasks 0.2 + 2.1–2.5）。本版起市场有写盘动作，但只发生在 `install-apply`；`install-preview` 零写盘由单测与真机冒烟双重钉死。

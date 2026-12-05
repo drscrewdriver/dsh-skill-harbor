@@ -6,8 +6,10 @@
  * 不同的安全语义（遮蔽 rank 分叉是 P1 类 bug 的温床）。现在三条路共用这里，
  * 返回**同形**结果：`{ skills, placement, warnings }`。
  *
- * 铁律：**本模块零写盘**。它只做判定；落盘是 `install.js:installSkill()` 的事，
+ * **铁律：本模块零写盘**。它只做判定；落盘是 `install.js:installSkill()` 的事，
  * 由调用方在用户确认后显式触发。任何「顺手写一下」都算破坏 preview 契约。
+ * 唯一已知例外：`isBlockedByDisabled` 依赖 `quarantine.reconcile()`，它在「`.disabled/` 目录已存在
+ * 且与 INDEX 不一致」时会重写那个 INDEX —— 只写隔离区自己的账，不碰技能目录。
  */
 import { auditSkillText } from '../audit/rules.js'
 import { isValidSkillName } from '../provider/candidates.js'
@@ -74,6 +76,10 @@ export function previewSkillInstall({ skills = [], roots = [], observations = []
     if (targetRoot.source === 'bundled') {
       blocked = 'read-only-root'
       blockedMessage = '内置根只读，不可写入'
+    } else if (isBlockedByDisabled(targetRoot.path, { name: primary.name, dirName: primary.name })) {
+      // 禁用同闸也要在预览期就拦：面板不该先让用户确认、再在 apply 上吃 409
+      blocked = 'name-disabled'
+      blockedMessage = '同名条目在禁用库（.disabled/）里，先恢复或改名'
     } else {
       const targetPlacement = decidePlacement({
         skillName: primary.name, targetRoot, allRoots: roots, observations,
