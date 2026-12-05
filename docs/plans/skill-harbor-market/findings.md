@@ -142,3 +142,10 @@
 - 文案复核因此改走**种台账**：`upsertInstall()` 造一条 `displayName === name`、带 `templates/note.txt` 的记录并落盘 → UI 读文案 → `/market/uninstall` 清干净。
   边界要写清：**这只能作证 UI 文案与行首渲染，不能作证端到端安装**（端到端证据在 rc.2 那轮已取，见上表）。
 - 取证脚本沉淀在 `.tempscript/gui-*.json` / `gui-run.mjs`（取 start.log **尾条** token 横幅，绕开 `--farm` 取首条撞日志截断的坑）。
+
+### §10 追加二（desktop profile 装机，2026-12-06）
+
+- 装机 `0.9.0-rc.3` 到真实 desktop profile：手工 pnpm 链一次过，V6a 五个关键文件与本地构建逐字节一致，bundles/deps 各 51 项零增减（pnpm 报的 `-59` 是传递依赖剪枝，不是删插件）。
+- **`--prefer-offline` 会拿陈旧 packument**：首次 install 直接 `ERR_PNPM_NO_MATCHING_VERSION`，并回说 `rc: 0.6.1-rc.9`（实际 npmjs 已是 `0.9.0-rc.3`）。这不是传播延迟，是本地缓存；去掉该标记即通。刚发版的 rc 装 desktop profile 时**不要带 `--prefer-offline`**。
+- **缺口：面板没有加源入口**（详见 task_3.7）。两次取证（农场格 + desktop）都靠脚本写 `sources.json` 才让市场区有内容，属于我把缺口盖住了。
+- **`raw.githubusercontent.com` 对本机间歇重置**（node 三次 1 成 2 败，curl 23s 超时），`api.github.com` 稳定。后果：目录浏览稳，**详情/预览/安装会随机 502**（`fetch-failed` / `bundle-incomplete`）。这是网络侧；插件按 rc.1 判定拒绝残缺落盘，行为正确。用户侧检查界面时要预期「预览多点几次才出」。

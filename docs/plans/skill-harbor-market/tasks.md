@@ -65,7 +65,13 @@
       · 已装区行首 `displayName` 与 `name` 相同时只显示一次（现在读成「algorithmic-art algorithmic-art @ …」）
       · 验证：无头 web 格重跑，上膛态读 `text=确认卸载 / pass:true`，行首名字出现 1 次 ✅（2026-12-06；复核当日 `raw.githubusercontent.com` 对本机 ECONNRESET，端到端安装装不出来，改用 `upsertInstall` 种台账验 UI，验完 `/market/uninstall` 清干净——见 `version-ladder.md` §7 rc.3 行）
 
-## Phase 4: 第三方目录（可选，`0.9.0-rc.3`；无真实需求则整版跳过不占号）
+- [ ] task_3.7: **面板「添加仓库源」入口**（desktop 装机实测暴露的缺口，rc.4 或 0.9.0 前必须补）
+      · 现状：`POST /market/add-source` 路由存在，但 `src/client/**` 全文无任何调用（`addSource`/`add-source` 零命中）→ 真实用户打开「市场」只会看到「没有匹配的条目，或尚未添加仓库源」，**且没有任何办法在界面里加源**
+      · 我在农场格与 desktop profile 两次取证都是靠脚本直接打路由 / 调 `saveSource()` 写 `sources.json` 才让界面有内容，这掩盖了缺口，不能当成已交付
+      · 要做：市场工具条加「添加源」（owner / repo / 钉死 sha 三输入 + 两步确认），复用既有 `commit-sha-required` 拒浮动 ref 的判据；10 语新键；面板测试补「未填 sha 当场拒，不落请求」
+      · 判据：全新 profile（无 `sources.json`）在界面里加源 → 目录出条目，全程不碰脚本
+
+## Phase 4: 第三方目录（可选，`0.9.0-rc.4`；无真实需求则整版跳过不占号）
 - [ ] task_4.1: `src/market/registry.js` — 第三方目录适配器（SkillHub/ClawHub/ModelScope），字段缺失即丢
       · 验证：mock 三个目录响应，缺字段条目不出现在 catalog
 - [ ] task_4.2: host allowlist 扩展（可配置 `marketExtraHosts`），默认为空
