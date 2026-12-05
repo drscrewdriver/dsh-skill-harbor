@@ -1,4 +1,15 @@
 # Changelog
+## 0.8.0-rc.0 — 2026-12-05 · **统筹 Vault：支持级目录表 + 只读矩阵（预发）**
+
+> 「统筹技能库」计划 Phase 1。判定基线：逐家源码/asar/运行态取证的支持级分析（T1 免影子 / T2 验开关 / T3 link / T4 copy-only），不照抄第三方目录表。
+
+**新增**
+- `src/collect/agents.js`：`AGENT_DIRS` 首期 10 家（Codex/OpenCode/Qwen Code/OpenClaw/Qoder/Trae/Claude Code/WorkBuddy/CodeBuddy/千问办公），每项带 `tier`/`linkable`/`shared`/`switchKey`/`splitCells`；Trae 目录名是 `.trae-cn`（非 `.trae`）；千问办公 `linkable:false` 铁律。`resolveAgentDirs()` 只返回磁盘真实存在的扫描单元（缺失目录容错）。
+- `src/collect/shadow-matrix.js`：五态矩阵纯函数核（direct/shadow/missing/dangling/occupied）；occupied 用 `conflict.foreign` 区分「同名异源」与「独占待收编」；T4 格 `copyOnly` 标记；Trae project/user 分格不合并；同格内 (名字,realpath) 去重；DSH 根间遮蔽走独立字段 `row.dshShadow`，与外部被占不混态。
+- `GET /vault/matrix`（`src/routes/vault.js`）：复用快照缓存；SSOT 条目直接取自 user-agents 根观测（不二次扫盘）；IO 全可注入，单测免真盘。客户端 `api.vaultMatrix()`。
+
+**测试**：224 → 242 全绿（+8 tier 不变量/+10 五态与装配）。本版只读，无任何外部目录写动作。
+
 ## 0.7.0 — 2026-12-05 · **「拖入地址 → 链接 / 复制」主线晋级（稳定）**
 
 > 由 0.7.0-rc.0→rc.4 逐级收敛，lib/ 与 rc.4（commit f61dd4e）逐文件一致（版本号归一后比）。

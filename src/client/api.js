@@ -82,6 +82,8 @@ export const api = {
   dropPreviewPost: payload => request('/drop/preview', { method: 'POST', body: payload }),
   dropApply: body => request('/drop/apply', { method: 'POST', body }),
   dropHistory: limit => request(`/drop/history?limit=${limit ?? 20}`),
+  // 统筹 Vault：skill × agent 只读矩阵（0.8.0-rc.0）
+  vaultMatrix: () => request('/vault/matrix'),
 }
 
 /** 取某语言的字典，缺省回落 zh。 */

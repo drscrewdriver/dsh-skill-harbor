@@ -28,6 +28,7 @@ import { migrateLegacyDisabled, collectDisabledAcrossRoots, isBlockedByDisabled,
 import { createLink, validateLinkTarget } from '../collect/link-create.js'
 import { isValidSkillName } from '../provider/candidates.js'
 import { createDropHandlers } from './drop.js'
+import { createVaultHandlers } from './vault.js'
 import { appendDiag, diagFile } from './diag.js'
 
 function listSources(config) {
@@ -781,6 +782,10 @@ export function registerRoutes(ctx, config = {}, deps = {}) {
   register('/drop/preview', ['GET', 'POST'], drop.preview)
   register('/drop/apply', ['POST'], drop.apply)
   register('/drop/history', ['GET'], drop.history)
+
+  // ---- 统筹 Vault：只读矩阵（0.8.0-rc.0，写接口在 rc.1/rc.2 接入）----
+  const vault = createVaultHandlers({ snapshot, config, logger }, deps.vault)
+  register('/vault/matrix', ['GET'], vault.matrix)
 
   return () => {
     if (watcherState !== null) {
