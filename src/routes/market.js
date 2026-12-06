@@ -25,6 +25,7 @@ import { sendJson } from './guard.js'
 import { appendDiag } from './diag.js'
 import { readSources } from '../market/store.js'
 import { isCommitSha, sameCommitSha } from '../market/source.js'
+import { sourceRank, DEFAULT_SOURCES } from '../market/defaults.js'
 import {
   buildSourceCatalog,
   aggregateCatalog,
@@ -52,6 +53,12 @@ import {
 
 /** 预览 token 有效期：过期就让用户重新预览，不给「隔很久再点」放行。 */
 const PREVIEW_TTL_MS = 5 * 60 * 1000
+/**
+ * 首屏联网预算：没指定 `source` 也没 `refresh=1` 时，最多为几个**未命中缓存**的源联网。
+ * 内置源一上就是 5 个，每个几十次抓取；全扫一遍在真机要分钟级，而客户端等不到那么久
+ * （`api.js` 首屏 catalog 套 30s 超时）。已命中缓存的源不受限（零网络，白拿）。
+ */
+const FIRST_SCREEN_SOURCES = 2
 /** 附属资源抓取上限（只抓目录树已知的同目录文件）。 */
 const BUNDLE_LIMITS = Object.freeze({ files: 16, bytes: 1024 * 1024 })
 
@@ -146,19 +153,46 @@ export function createMarketHandlers(deps) {
       sendJson(res, 404, { error: 'source-not-found', sourceId: sourceFilter, known: sources.map(s => s.id) })
       return
     }
-    const targets = sourceFilter === '' ? sources : sources.filter(source => source.id === sourceFilter)
+    const targets0 = sourceFilter === '' ? sources : sources.filter(source => source.id === sourceFilter)
+
+    // 首屏预算（见 FIRST_SCREEN_SOURCES 注释）：只在「全表 + 不强制刷新」时生效。
+    // 排序按内置表优先级，但用户自配的源永远排前（sourceRank = -1）—— 刚加的源必须立刻被扫。
+    const ordered = sourceFilter === ''
+      ? [...targets0].sort((a, b) => sourceRank(a) - sourceRank(b))
+      : targets0
+    const deferred = new Set()
+    const preRead = new Map()
+    if (sourceFilter === '' && refresh !== true) {
+      let budget = FIRST_SCREEN_SOURCES
+      for (const source of ordered) {
+        const cached = readCatalogCache(config, source, { ttlMs, now: now() })
+        preRead.set(source.id, cached)
+        if (cached.hit) continue
+        if (budget > 0) {
+          budget -= 1
+          continue
+        }
+        deferred.add(source.id)
+      }
+    }
+    const targets = ordered
 
     const groups = []
     const listed = []
 
     for (const source of targets) {
       const label = sourceLabelOf(source)
+      if (deferred.has(source.id)) {
+        // 不联网也不报错：面板下拉里标「待扫」，用户点到该源时单独扫它
+        listed.push({ id: source.id, label, hit: false, deferred: true, builtin: source.builtin === true, entries: 0 })
+        continue
+      }
       if (!refresh) {
-        const cached = readCatalogCache(config, source, { ttlMs, now: now() })
+        const cached = preRead.get(source.id) ?? readCatalogCache(config, source, { ttlMs, now: now() })
         if (cached.hit) {
           groups.push({ source, entries: cached.entries, fetchedAt: cached.fetchedAt })
           listed.push({
-            id: source.id, label, hit: true, via: cached.via ?? null,
+            id: source.id, label, hit: true, via: cached.via ?? null, builtin: source.builtin === true,
             cacheAgeMs: cached.cacheAgeMs, fetchedAt: cached.fetchedAt,
             entries: cached.entries.length, rejected: cached.rejected.length,
           })
@@ -167,20 +201,21 @@ export function createMarketHandlers(deps) {
       }
 
       if (!canFetch) {
-        listed.push({ id: source.id, label, hit: false, error: 'fetch-unavailable' })
+        listed.push({ id: source.id, label, hit: false, builtin: source.builtin === true, error: 'fetch-unavailable' })
         continue
       }
       const built = await buildSourceCatalog(source, { fetchImpl, limits: deps.limits, now })
       if (!built.ok) {
         logger?.warn?.('[dsh-skill-harbor] market catalog fetch failed', label, built.reason)
-        listed.push({ id: source.id, label, hit: false, error: built.reason })
+        listed.push({ id: source.id, label, hit: false, builtin: source.builtin === true, error: built.reason })
         diag(config, { action: 'market-catalog', source: source.id, label, ok: false, reason: built.reason })
         continue
       }
       writeCatalogCache(config, source, built, { now: now() })
       groups.push({ source, entries: built.entries, fetchedAt: built.fetchedAt })
       listed.push({
-        id: source.id, label, hit: false, via: built.via, cacheAgeMs: 0, fetchedAt: built.fetchedAt,
+        id: source.id, label, hit: false, builtin: source.builtin === true,
+        via: built.via, cacheAgeMs: 0, fetchedAt: built.fetchedAt,
         entries: built.entries.length, fetches: built.fetches,
         truncated: built.truncated, dropped: built.dropped,
       })
@@ -219,6 +254,10 @@ export function createMarketHandlers(deps) {
       deduped: aggregated.deduped,
       entries,
       sources: listed,
+      // 首屏被押后的源：面板据此提示「还有 N 个源待扫」，用户点下拉即单扫那个源
+      deferred: [...deferred],
+      firstScreenSources: FIRST_SCREEN_SOURCES,
+      builtinCount: DEFAULT_SOURCES.length,
       rejected: [...rejected.map(x => ({ scope: 'source', reason: x.reason })), ...listed.filter(x => x.error).map(x => ({ scope: 'fetch', sourceId: x.id, reason: x.error }))],
       pruned,
     })

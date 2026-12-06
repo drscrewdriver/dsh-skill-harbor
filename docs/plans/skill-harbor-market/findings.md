@@ -149,3 +149,19 @@
 - **`--prefer-offline` 会拿陈旧 packument**：首次 install 直接 `ERR_PNPM_NO_MATCHING_VERSION`，并回说 `rc: 0.6.1-rc.9`（实际 npmjs 已是 `0.9.0-rc.3`）。这不是传播延迟，是本地缓存；去掉该标记即通。刚发版的 rc 装 desktop profile 时**不要带 `--prefer-offline`**。
 - **缺口：面板没有加源入口**（详见 task_3.7）。两次取证（农场格 + desktop）都靠脚本写 `sources.json` 才让市场区有内容，属于我把缺口盖住了。
 - **`raw.githubusercontent.com` 对本机间歇重置**（node 三次 1 成 2 败，curl 23s 超时），`api.github.com` 稳定。后果：目录浏览稳，**详情/预览/安装会随机 502**（`fetch-failed` / `bundle-incomplete`）。这是网络侧；插件按 rc.1 判定拒绝残缺落盘，行为正确。用户侧检查界面时要预期「预览多点几次才出」。
+
+### §10 追加三（面板首屏死锁与工具链断裂，rc.4，2026-12-06）
+
+- 症状「市场一直加载中 / 总览说没有技能但**不报错**」的根因不在后端：diag 有 `market-catalog ok:true`、宿主 3352 直连 `/dsh-skill-harbor/api/list` 200 带条目、渲染进程 DevTools 亲自 `fetch` 也是 `200 / 195ms`。**数据拿得到，是渲染侧把唯一一次机会用掉了**：`marketLoaded` 闸门写在 `await` 之前，而 `market.load()` 内部 try/catch 自吞异常从不抛出 → 抢跑失败一次即永久关闭。教训：**一次性闸门只能在「拿到事实」后置位**，被调方吞异常时 `await` 之后置位等于没闸门。
+- 我先前两个判断都被证据推翻，记录以免复犯：① 「抓取无超时」错 —— `fetch.js` 一直有 `FETCH_TIMEOUT_MS = 20_000` + AbortController；慢是 `for` 里逐个 `await fetchJson`（23 次串行）。② 「渲染进程拿不到数据」错 —— DevTools 一行探针直接 200。
+- **工具链断裂（本版最大收获）**：`scripts/build-client.mjs` 是「丢 import 行 + 按拓扑序拼模块体」的内联器，头注释声称支持 `import { a as b }`，实现只解析（记 `{imported, local}`）**从不发出 `const local = imported`** → 产物有使用无声明 → 装机即 `ReferenceError`，被 useEffect 吞掉表现为设置面白板。src 侧单测跑原生 ESM 原生认别名，`apply` 期契约测试又不调 `createPanel` → 358 全绿照炸。修了两层并做**双重置验证**（把别名发射与别名闸同时哑掉，产物冒烟仍报 `ReferenceError` 变红）。纪律：自研打包脚本的「声称支持」不算证据，**产物必须自己执行一次**。
+- 宿主会在启动时重写 profile 的 `package.json` / `pnpm-lock.yaml`（CRLF→LF、体积变化）。比对装机状态时不能把这当成人为改动；本次装机后 `crlf=0` 即此现象。
+- `pnpm install --prefer-offline` 会拿**陈旧 packument**（回说 `rc: 0.6.1-rc.9`）→ 刚发版必须去掉该标记。这不是 npm 传播延迟：有明确失败信号才展开诊断。
+
+### §10 追加四（内置源盘点与首屏预算，rc.5，2026-12-06）
+
+- 盘点口径：`api.github.com` 取 default branch 的 40 位 HEAD sha，再喂给**本插件自己的** `githubAdapter.list()`（manifest 优先、`git/trees?recursive=1` 回落）数条目。`ADAPTER_LIMITS.listEntries=200`、`manifestPaths=['.dsh/skills.json','skills.index.json']`；顶层裸 `SKILL.md` 与隐藏目录不算条目 —— 按这个筛，不按「有没有 README 说自己是 skill 仓」。
+- 实测（sha 即内置表钉的值）：`anthropics/skills@c82f95bc9d46` 20 条（GitHub 未识别 SPDX）｜`obra/superpowers@22f0b463e7a5` 15 MIT｜`mattpocock/skills@f72828b19631` 40 MIT｜`addyosmani/agent-skills@57d90c8b288b` 26 MIT｜`JuliusBrussee/caveman@c1b12c1771c2` 28 Apache-2.0。排除：`Shubhamsaboo/awesome-llm-apps`（7 条，主体是应用示例）、`Graphify-Labs/graphify`（3 条，默认分支是 `v8`）。未认证配额当时剩 20/60 —— 盘点脚本必须封顶候选数，否则第二遍就只拿得到 403。
+- 第一版盘点**十个树读取全 404 是我 URL 少了 `/repos` 前缀**，不是仓库不存在：把工具错误读成外部事实前，先跑一次已知能通的对照（这里用 rc.0 就钉过的 `anthropics/skills` 做基准，sha 回读一致才判其余有效）。
+- 首屏提速的三条实测依据：单源强制刷新 **60.3s / 23 次抓取**，命中缓存 **11ms / 20 条**；`raw.githubusercontent.com` 对本机间歇 ECONNRESET（node 三次 1 成 2 败、curl 23.7s 超时），`api.github.com` 稳定。所以 ① 源内并发（4 路）② 首屏最多 2 个未缓存源 ③ 超时分级（首屏 30s / 刷新与单源 120s）都是必要的，缺一就退化成「永远加载中」。
+- 种源挂载点选 `registerRoutes` 而不是 `apply()` 的实证理由：`provider-contract.test.mjs:318` 与 `phase5b-inject.test.mjs:41` 都拿**假 ctx 直调 `apply`**，config 缺 `dshHome` 时 `normalizeConfig` 会回落真实 `~/.dsh` → 跑一次 `npm test` 就把内置源写进开发机。跑完 rc.5 全量单测后复核：真实 `sources.json` 仍 1 条、mtime 未变。

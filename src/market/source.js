@@ -45,7 +45,15 @@ export function loadSource(record) {
   if (id !== expected) {
     return { ok: false, reason: 'id-mismatch', expected, actual: id }
   }
-  return { ok: true, source: { owner, repo, ref, commitSha, id: expected } }
+  // `builtin` 是唯一的透传字段：内置源种进 sources.json 后仍需被认出来（面板据此标「内置」，
+  // 用户也据此知道这条不是自己加的）。其余多余字段照旧丢弃 —— 多余键不参与身份 hash。
+  return {
+    ok: true,
+    source: {
+      owner, repo, ref, commitSha, id: expected,
+      ...(record.builtin === true ? { builtin: true } : {}),
+    },
+  }
 }
 
 /** 序列化一组源（稳定排序，便于 diff）。 */

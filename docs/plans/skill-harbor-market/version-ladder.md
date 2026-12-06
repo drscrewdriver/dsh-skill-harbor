@@ -41,6 +41,7 @@
 | **0.9.0-rc.2** | **更新 / 卸载 / 长任务**：`POST /market/update-check`（只读 `ref→sha` + fingerprint，批量）+ `POST /market/uninstall`（copy 按 `files[]` 逐条删 / link 走 `removeLink`）+ job 表 `GET /market/jobs/<id>`、`POST …/cancel`（仅 copy+远程）+ 三处写后 `invalidate()` | **是**（已装徽章 / 可更新 / 卸载） | 更新·卸载·禁用联动（rc.3 组全部 5 条）· Should（100 条 <300ms、8MB 取消回收） | rc.1 | update-check 跑完三文件 mtime 不变；link 卸载后目标 `SKILL.md` 仍可读 | `v0.9.0-rc.2` → npm `--tag rc` → `--prerelease` |
 | **0.9.0-rc.3** | **界面文案修正（GUI 取证发现）**：卸载上膛态 `marketConfirmYes`→新键 `marketUninstallYes`（10 语）+ 已装区行首同名去重；**无功能面改动** | 是 | 仅 rc.4 组 | rc.2 | 面板断言改指新键 + 无头 web 格上膛态读「确认卸载」 | `v0.9.0-rc.3` / Pre-release / npm `rc` |
 | **0.9.0-rc.4**（**可选**） | **第三方目录适配器**：`market/registry.js`（SkillHub/ClawHub/ModelScope，缺字段即丢）+ `marketExtraHosts` 配置（默认空 → 403） | 否（默认关闭） | 仅 rc.4 组 | rc.2 | mock 三目录响应 + 未配置 host 403 | `v0.9.0-rc.3` → npm `--tag rc` → `--prerelease` |
+| **0.9.0-rc.5** | **内置市场源 + 首屏可用性**：`market/defaults.js`（5 个内置源，全钉 40 位 sha，仅在 `sources.json` 不存在时种一次）+ catalog 首屏最多扫 2 个未缓存源（其余 `deferred` 可见）+ 源内 4 路并发抓取 + 面板下拉先由 `/market/sources` 填、选源即重拉 + catalog 超时分级（30s / 120s） | **是**（首启即有内容，市场不再永久「加载中」） | 仅 rc.5 组 | rc.4 | 内置表逐条过 `loadSource` 自检 + 种源一次性 + 首屏预算 3 例 + 并发/串行逐字节对拍 | 计划未列本版（真机报障插队）；第三方目录适配器后置 |
 | **0.9.0** | 晋级：**只改双清单版本 + CHANGELOG 措辞**，rebuild，`lib/` 与末个 rc 归一后逐字节一致 | **是**（latest 指针） | 全量回归 | 末个 rc | `check-release --promotion-of v0.9.0-rc.X` ⑤ 过 | `v0.9.0` → npm `--tag latest` → Release **不带** `--prerelease` + `gh release edit --latest` |
 
 **rc 数是上限提案，不是配额**：某增量无法独立自证价值就合并，**严禁事后补假 tag**（CHANGELOG 已记 0.4.0–0.5.3 全 deprecate 的代价）。
@@ -90,6 +91,14 @@
 ### 0.9.0-rc.4（可选）· 第三方目录（spec Phase 4 / tasks 4.1–4.2）
 
 - `src/market/registry.js` 适配器 + `marketExtraHosts`（默认空数组 → 非白名单 host 一律 403 带 reason）；**若 rc.2 收口时没有真实目录需求，整版跳过，不占号**
+
+
+### 0.9.0-rc.5 · 内置源 + 首屏可用性（tasks 3.9）
+
+- scope：`src/market/defaults.js`（内置表，唯一新增文件）+ `market/source.js`（`builtin` 透传）+ `market/catalog.js`（源内并发）+ `routes/index.js`（挂载点试种）+ `routes/market.js`（首屏预算 + `deferred`）+ client 三件（下拉先填 / 选源重拉 / 超时分级）+ 10 语 2 键。
+- 冻结点：`sources.json` 的**权威地位不变** —— 内置只在文件不存在时种一次，不引入「虚拟源层」与两层合并；`FIRST_SCREEN_SOURCES=2`、`resolveConcurrency=4` 为常量（本版不做配置项）。
+- 红判据回退：内置表任一条 sha 被改坏 → `loadSource` id 不自洽，读盘即丢并回报 `id-mismatch`（不是静默少一个源）；首屏预算若把用户刚加的源挤掉 → `sourceRank` 恒把自配源排前，测试钉住。
+- 明确不做：「内置源开关」（volatile 假面，理由见 findings §10 追加四）、GitHub token、catalog in-flight 去重（→ task_3.10）。
 
 ### 0.9.0 · 晋级（tasks 4.3）
 
@@ -171,7 +180,8 @@
 | 0.9.0-rc.1 | `c03dd58` | ✅ 已推（`v0.9.0-rc.1`） | ✅ npm `0.9.0-rc.1` 上架，dist-tags `rc=0.9.0-rc.1`、`latest=0.7.0` 未动 | ✅ Pre-release `v0.9.0-rc.1`（github-actions 自动建，published 2026-12-05T20:20:53Z） | 306→**330 全绿** | preview/apply/installs + 台账 + 面板预览卡（自绘两步确认）。`check-release --version 0.9.0-rc.1` ①–④ PASS（③ lib-fresh 要求 **lib 已提交**：先 commit 再跑闸，不是先跑闸再 commit）；`verify-package.mjs <tgz> --offline --repo .` V1–V4 + V6a/V6b ALL PASS（V5 属离线跳过）；**真机联网冒烟**（`.tempscript/mkt-rt-rc1.mjs`，临时 dshHome/临时根）：catalog 20 条→preview 200（token 36、`warnings=[]`、盘上无变化）→apply 200 落 2 文件、`invalidate()`=1、台账逐文件 sha 与盘上一致（19100B）→同 token 重放 409→装完 catalog 带 `installed{stale:false}` 且 0 fetch→installs `orphan=false`。冒烟抓出第二处真 bug：列目录失败（GitHub 未认证 60 req/h 限流）被并进「manifest 无清单」分支 → **静默降级只装 SKILL.md**，同一仓库两次跑出不同 `willWrite`；已改为 list 失败/附属资源抓取失败一律拒预览（502 / `bundle-incomplete`），只 manifest 源才降级并说明 |
 | 0.9.0-rc.2 | `2298e13` | ✅ 已推（`v0.9.0-rc.2`，单 tag 批次） | ✅ npm `0.9.0-rc.2` 上架，shasum `5a3651f2bf156c6f504584835773d36e1f638474`（与 CI 日志逐字符一致），dist-tags `rc=0.9.0-rc.2`、`latest=0.7.0` 未动 | ✅ Pre-release `v0.9.0-rc.2`（自动建，published 2026-12-05T20:55:53Z，正文 2833 字符非空壳） | 330→**352 全绿** | update-check / 按台账 uninstall / job+取消 / 面板已装区。`check-release --version 0.9.0-rc.2` ①–④ PASS（③ lib-fresh 同 rc.1：先 commit 再跑闸）；promotion 闸 SKIP（非晋级版）；`verify-package.mjs <tgz> --offline --repo .` V1–V4 + V6a/V6b ALL PASS（V5 离线跳过，tgz 已删）。**真机联网冒烟**（`.tempscript/mkt-rt-rc2.mjs` / `mkt-rt-rc2-nested.mjs`，复用 rc.1 的临时 dshHome，不碰真实 profile）：`update-check` 200、1 次 API 抓取、`invalidate=0`、三处 mtime 未变；`install-apply(async)` 202 拿 `jobId` → 立即取消 → job `canceled`、目标根无该条目、台账 0 条；同步安装 `algorithmic-art` 落 4 文件（含 `templates/` 两件套）→ `dryRun` 不动盘 → 真卸 `dirRemoved=true`、目标根清空、台账 0、`invalidate` 累计 2。冒烟又抓出两处真 bug（单测注入桩盖不到）：① 源钉缩写 sha（`c82f95bc9d`）与 GitHub 返的 40 位完整值直接串比 → **`stale` 误报**，新增 `sameCommitSha` 前缀判同（<7 位不放行）；② 带子目录附属资源的条目卸完留**空壳 `templates/`**，改为按台账相对路径自底向上清空目录，复测 `dirRemoved=true`。两条各补回归用例。
 | 0.9.0-rc.3 | `9160940` | ✅ 已推（`v0.9.0-rc.3`，单 tag 批次） | ✅ npm `0.9.0-rc.3` 上架，shasum `e1e59d3fd39ee84e50d2f62e46aada66d42f4129`（与 CI 日志一致），dist-tags `rc=0.9.0-rc.3`、`latest=0.7.0` 未动 | ✅ Pre-release `v0.9.0-rc.3`（published 2026-12-05T22:02:43Z） | 352→**353 全绿** | 纯界面文案修正（卸载上膛态「确认卸载」+ 行首同名去重）。`check-release --version 0.9.0-rc.3` ①–④ PASS；`verify-package --offline --repo .` V1–V4 + V6a/V6b ALL PASS。**真机复核已完成**（装 `harbor-0.9.0-rc.3-gui.tgz` 进 0.2.2-rc.5 格并重启）：上膛态按钮 `text=确认卸载 / pass:true`，行首 `gui-label-probe @ anthropics/skills · user-dsh` 名字出现 1 次。复核时 `raw.githubusercontent.com` 对本机 ECONNRESET（`api.github.com` 正常），端到端安装装不出来 → 改用 `upsertInstall` 手工种一条台账（反篡改 id 合法）验 UI，验完由 `/market/uninstall` 清干净（`skills` 根空、台账 0）——**这条只算 UI 文案证据，不算端到端安装** |
-| 0.9.0-rc.4（可选） | — | ☐ | ☐ | ☐ | — | 第三方目录；未触发则整版跳过 |
+| 0.9.0-rc.4 | `ad1e780` + `6152aea` | ☐ **未 tag**（等真人 GUI 复核） | ☐ 未 publish | ☐ | 353→**358 全绿**（+4 面板首屏、+1 产物冒烟） | 实际交付的不是计划里的「第三方目录」，而是 desktop 真机报障的**面板首屏死锁** + 本版内发现的**内联器丢 import 别名**（设置面白板的直接原因）。`check-release --version 0.9.0-rc.4` ①–④ PASS、`verify-package --offline` V1–V6 ALL PASS；**先装后发**：`file:...rc.4-r2.tgz` 已装进真实 desktop profile 并逐文件 sha256 对平（装机件里 `const defaultApi = api` 绑定行可指认）。tag 若放行应落 `6152aea`（该提交版本即 rc.4，逐版独立 tag 纪律未破） |
+| 0.9.0-rc.5 | 本次提交 | ☐ | ☐ | ☐ | 358→**370 全绿**（+9 defaults、+3 面板） | **内置市场源**（5 个钉死 sha，适配器口径实测）+ **首屏联网预算 2 源** + **源内 4 路并发** + catalog 超时分级。第三方目录适配器（原计划 rc.4）仍未做，后置 |
 | 0.9.0 | — | ☐ | ☐ | ☐ | — | 晋级 latest |
 
 ### 7b. 发布终态核对（2026-12-06 实机）

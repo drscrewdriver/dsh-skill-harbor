@@ -98,14 +98,20 @@ export const api = {
   vaultAdoptApply: body => request('/vault/adopt/apply', { method: 'POST', body }),
   vaultAdoptRollback: runId => request('/vault/adopt/rollback', { method: 'POST', body: { runId } }),
   // 市场目录（0.9.0-rc.0，只读）：聚合浏览 + 单条目详情。同样套上限，
-  // 因为冷启动那一次可能撞上服务端还没就绪
+  // 因为冷启动那一次可能撞上服务端还没就绪。
+  // 超时分级（rc.5）：首屏服务端只扫 ≤2 个未缓存源，30s 够；但**显式刷新 / 选定单源**
+  // 是真要把那几十条正文抓完的，拿 20s 一刀切等于让刷新永远失败。
   marketCatalog: ({ q = '', source = '', refresh = false } = {}) => {
     const parts = []
     if (q !== '') parts.push(`q=${encodeURIComponent(q)}`)
     if (source !== '') parts.push(`source=${encodeURIComponent(source)}`)
     if (refresh) parts.push('refresh=1')
-    return request(`/market/catalog${parts.length > 0 ? `?${parts.join('&')}` : ''}`, { timeoutMs: 20_000 })
+    const timeoutMs = refresh || source !== '' ? 120_000 : 30_000
+    return request(`/market/catalog${parts.length > 0 ? `?${parts.join('&')}` : ''}`, { timeoutMs })
   },
+  // 源台账（本地读盘，零网络）：目录还没回来时先用它把下拉框填上，
+  // 否则用户看到的是「空下拉 + 加载中」，误以为一个源也没有
+  marketSources: () => request('/market/sources', { timeoutMs: 10_000 }),
   marketItem: (sourceId, name) =>
     request(`/market/item?sourceId=${encodeURIComponent(sourceId)}&name=${encodeURIComponent(name)}`),
   // 市场安装（0.9.0-rc.1）：两段式，预览零写盘只给 token，apply 才落盘

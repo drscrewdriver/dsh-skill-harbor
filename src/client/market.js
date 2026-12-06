@@ -24,6 +24,9 @@ export function createMarketSection(options = {}) {
     source: '',
     entries: [],
     sources: [],
+    // 源台账（/market/sources，零网络）：目录请求还在路上时先把下拉框填上
+    sourceList: [],
+    deferred: [],
     rejected: [],
     error: null,
     takenAt: 0,
@@ -63,6 +66,8 @@ export function createMarketSection(options = {}) {
   })
 
   const sourceSel = mk('select', { className: 'dshh-select' })
+  // 选源即重拉：服务端对「选定单源」不受首屏预算限制，这一枪才会去扫那个源
+  sourceSel.addEventListener('change', () => load())
   const refreshBtn = mk('button', { className: 'dshh-btn', text: t.marketRefresh || 'refresh' })
   refreshBtn.addEventListener('click', () => load({ refresh: true }))
 
@@ -105,13 +110,22 @@ export function createMarketSection(options = {}) {
     return verdict === 'fail' ? 'fail' : verdict === 'warn' ? 'warn' : verdict === 'unknown' ? 'unknown' : 'ok'
   }
 
+  /** 下拉选项的可见文本：标签 + 内置标记 + 失败/待扫后缀。 */
+  function optionLabel(item) {
+    const label = item.label ?? `${item.owner ?? ''}/${item.repo ?? ''}`
+    const marks = []
+    if (item.builtin === true) marks.push(t.marketBuiltin || 'builtin')
+    if (item.deferred === true) marks.push(t.marketDeferred || 'queued')
+    if (item.hit === false && item.error) marks.push(item.error)
+    return marks.length > 0 ? `${label} (${marks.join(' · ')})` : label
+  }
+
   function renderToolbar() {
+    // 目录结果优先（它带 hit/error 状态）；没回来时退到源台账 —— 空下拉在真机上被读成「没有源」
+    const items = state.sources.length > 0 ? state.sources : state.sourceList
     sourceSel.replaceChildren(
       mk('option', { value: '', text: t.marketSourceAll || '*' }),
-      ...state.sources.map(item => mk('option', {
-        value: item.id,
-        text: `${item.label}${item.hit === false && item.error ? ` (${item.error})` : ''}`,
-      })),
+      ...items.map(item => mk('option', { value: item.id, text: optionLabel(item) })),
     )
     sourceSel.value = state.source
   }
@@ -122,6 +136,8 @@ export function createMarketSection(options = {}) {
     const parts = [`${t.marketEntries || 'entries'}: ${state.entries.length}`]
     if (state.sources.length > 0) parts.push(`${t.marketSource || 'source'}: ${state.sources.length}`)
     if (hits.length > 0) parts.push(`${t.marketCacheAge || 'cache'}: ${ageLabel(oldest)}`)
+    // 首屏只扫了前几个源：不说这一句，余下的源在界面上就是「凭空缺席」
+    if (state.deferred.length > 0) parts.push(`${t.marketDeferred || 'queued'}: ${state.deferred.length}`)
     if (state.rejected.length > 0) parts.push(`rejected: ${state.rejected.length}`)
     statusLine.textContent = parts.join(' · ')
   }
@@ -510,6 +526,19 @@ export function createMarketSection(options = {}) {
   }
 
   /**
+   * 源台账（本地读盘）。失败不报错：目录回来后会覆盖下拉内容，这一枪只是让界面别空着。
+   */
+  async function loadSources() {
+    try {
+      const got = await api.marketSources()
+      state.sourceList = got?.sources ?? []
+      if (state.sources.length === 0) renderToolbar()
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /**
    * 拉一次目录。**必须回布尔**：调用方（panel）靠它决定「首次进入才拉」这道闸门
    * 能不能关——本函数自己吞异常从不抛，若只回 undefined 就等于永远算成功。
    */
@@ -519,10 +548,12 @@ export function createMarketSection(options = {}) {
     state.query = search.value || ''
     state.source = sourceSel.value || ''
     renderList()
+    void loadSources()
     try {
       const got = await api.marketCatalog({ q: state.query, source: state.source, refresh: opts.refresh === true })
       state.entries = got.entries ?? []
       state.sources = got.sources ?? []
+      state.deferred = got.deferred ?? []
       state.rejected = got.rejected ?? []
       state.takenAt = got.takenAt ?? 0
       state.loading = false

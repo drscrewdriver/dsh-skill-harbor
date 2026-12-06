@@ -24,6 +24,10 @@ import { adapterForSource } from './adapter.js'
 export const CATALOG_LIMITS = Object.freeze({
   maxResolvePerSource: 40,
   maxBytesPerSource: 4 * 1024 * 1024,
+  // 一个源内的正文抓取并发。真机 desktop 量过：raw.githubusercontent.com 单次 ~2.6s（还间歇
+  // ECONNRESET），20 条串行就是 60s —— 串行是「市场一直加载中」的真因，不是配额。
+  // 4 是保守值：再高对上游没好处，且 `maxBytesPerSource` 的停止判据会变虚。
+  resolveConcurrency: 4,
 })
 
 /** sha256（用于安装前复验与台账指纹）。 */
@@ -120,18 +124,29 @@ export async function buildSourceCatalog(source, deps = {}) {
   const listed = await adapter.list(source, { fetchImpl: countingFetch })
   if (!listed.ok) return { ok: false, reason: listed.reason, message: listed.message }
 
+  // 有界并发抓正文。结果按 pathInRepo 落进 map，`normalizeEntries` 仍按 `listed.entries` 顺序出表
+  // —— 并发只改到达顺序，不改产物顺序（与串行版逐字节等价，测试据此对拍）。
   const bodies = {}
+  const items = listed.entries.slice(0, limits.maxResolvePerSource)
+  const workers = Math.max(1, Math.min(limits.resolveConcurrency, items.length === 0 ? 1 : items.length))
   let spent = 0
-  for (const item of listed.entries.slice(0, limits.maxResolvePerSource)) {
-    if (spent >= limits.maxBytesPerSource) break
-    const got = await adapter.resolve(source, item, { fetchImpl: countingFetch })
-    if (!got.ok) {
-      bodies[item.pathInRepo] = { reason: got.reason }
-      continue
+  let cursor = 0
+  async function resolveWorker() {
+    while (cursor < items.length) {
+      // 字节预算在每次领活前检查：并发下只能做到「不再开新枪」，不承诺精确截断点
+      if (spent >= limits.maxBytesPerSource) return
+      const item = items[cursor]
+      cursor += 1
+      const got = await adapter.resolve(source, item, { fetchImpl: countingFetch })
+      if (!got.ok) {
+        bodies[item.pathInRepo] = { reason: got.reason }
+        continue
+      }
+      spent += got.bytes ?? 0
+      bodies[item.pathInRepo] = got
     }
-    spent += got.bytes ?? 0
-    bodies[item.pathInRepo] = got
   }
+  await Promise.all(Array.from({ length: workers }, () => resolveWorker()))
 
   return {
     ok: true,

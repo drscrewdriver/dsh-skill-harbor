@@ -308,3 +308,50 @@ test('安装走异步：卡片显示 stage/计数，并提供取消钮', async (
   assert.equal(h.section.state.job, null, '收尾后不应留一个进度的壳')
   assert.equal(findCall(h, 'catalog').length, 2, '装完重拉目录')
 })
+
+// ---------------------------------------------------------------- 内置源与首屏预算（rc.5）
+const toolbarOf = (section) => section.node.children[0]
+const selectOf = (section) => toolbarOf(section).children[1]
+const optionTexts = (section) => selectOf(section).children.map(o => o.textContent)
+
+test('内置 / 待扫标记进下拉文本，状态行明说还欠几个源', async () => {
+  const h = harness({
+    entries: [ENTRY],
+    sources: [
+      { id: ENTRY.sourceId, label: 'anthropics/skills', hit: true, builtin: true, cacheAgeMs: 0, entries: 1 },
+      { id: 'ff00ff00ff00ff00', label: 'obra/superpowers', hit: false, builtin: true, deferred: true, entries: 0 },
+    ],
+    rejected: [], deferred: ['ff00ff00ff00ff00'], takenAt: 1,
+  })
+  await h.section.load()
+
+  const texts = optionTexts(h.section)
+  assert.equal(texts.length, 3, '全部来源 + 2 个源')
+  assert.match(texts[1], /内置/)
+  assert.match(texts[2], /内置/)
+  assert.match(texts[2], /待扫/)
+  const status = h.section.node.children.find(n => n.className === 'dshh-market-status')
+  assert.match(status.textContent, /待扫: 1/, '被押后的源必须可见，不能界面上“凭空缺席”')
+})
+
+test('目录还在路上（或挂了）也要有源下拉：/market/sources 先填', async () => {
+  const h = harness(null)
+  h.api.marketCatalog = async () => { throw new Error('boom') }
+  h.api.marketSources = async () => ({ sources: [{ id: ENTRY.sourceId, owner: 'mattpocock', repo: 'skills', builtin: true }] })
+  await h.section.load()
+
+  const texts = optionTexts(h.section)
+  assert.equal(texts.length, 2)
+  assert.match(texts[1], /mattpocock\/skills/, '源台账只有 owner/repo，label 缺失时要能拼出来')
+  assert.match(texts[1], /内置/)
+})
+
+test('下拉选源即重拉（单源服务端不受首屏预算限制）', async () => {
+  const h = harness(OK_PAYLOAD)
+  await h.section.load()
+  const sel = selectOf(h.section)
+  sel.value = ENTRY.sourceId
+  await sel.listeners.change()
+
+  assert.deepEqual(findCall(h, 'catalog').at(-1), { q: '', source: ENTRY.sourceId, refresh: false })
+})

@@ -1,4 +1,24 @@
 # Changelog
+## 0.9.0-rc.5 — 2026-12-06 · **内置市场源 + 首屏可用性（预发）**
+
+> desktop 真机装机暴露：面板到现在**没有加源入口**（task_3.7 未落地），全新用户打开「市场」只会看到「没有匹配的条目，或尚未添加仓库源」，且在界面里没有任何办法加源。本版内置 5 个源，并把「首屏」这件事真正做完。
+
+**加**
+1. `src/market/defaults.js`（新）：内置源表，全部钉 **40 位 commit sha**，入表前用**本插件自己的适配器**（manifest 优先 / `git/trees` 回落）实测条目数 —— `anthropics/skills` 20 · `obra/superpowers` 15 (MIT) · `mattpocock/skills` 40 (MIT) · `addyosmani/agent-skills` 26 (MIT) · `JuliusBrussee/caveman` 28 (Apache-2.0)。盘点过但**不内置**的两个（`Shubhamsaboo/awesome-llm-apps` 7 条、`Graphify-Labs/graphify` 3 条）记进 `WATCHLIST`，免得下轮重复盘点。
+2. **种一次，绝不盖用户数据**：只在 `~/.dsh/skill-harbor/sources.json` **不存在**时写入。已有自配源的人升级后不会莫名多出源；删掉的内置源重启也不复活。挂载点在 `registerRoutes`（真宿主路由就绪）而不是 `apply()` —— `apply` 被契约测试拿假 ctx 直调，在那儿写盘会把开发机真实 `~/.dsh` 污染。
+3. `src/market/source.js`：`builtin` 是唯一允许穿过持久化的附加字段（面板据此标「内置」），其余多余键照旧丢弃，不参与身份 hash。
+
+**首屏不再一分钟**（真机症状：市场永远「加载中…」）
+4. `src/routes/market.js`：未命中缓存的源**每趟最多扫 2 个**（`FIRST_SCREEN_SOURCES`），其余在响应里标 `deferred` 且仍出现在下拉里；命中缓存的源不占预算，所以下一趟会自动把剩下的补扫掉。`?source=<id>` 与 `refresh=1` 不受预算限制。
+5. `src/market/catalog.js`：一个源内的正文抓取从**串行**改为**有界并发 4**（`resolveConcurrency`）。实测 `raw.githubusercontent.com` 单次 ~2.6s、单源 23 次抓取 = 60.3s —— 串行才是真因，不是配额、也不是抓取没超时。并发产物与串行**逐字节等价**（条目顺序仍来自目录清单，测试对拍钉住）。
+6. `src/client/api.js`：catalog 超时**分级** —— 首屏 30s，`refresh` / 选定单源 120s。rc.4 给 catalog 一刀切 20s 是个假闸：那条路径本来就要跑 60s，等于让刷新永远失败。
+7. `src/client/market.js`：下拉框先由 `/market/sources`（本地读盘，零网络）填上，目录回来后再覆盖（此前空下拉在真机上被读成「一个源也没有」）；补上 `change` 监听（此前**选源不触发任何请求**）；内置 / 待扫标记与状态行「待扫: N」。
+8. 10 语新增 `marketBuiltin` / `marketDeferred`。
+
+**明确不做**：「内置源开关」。宿主 Config 的 `.volatile()` 只决定字段进不进设置表单，而本插件的 `config` 在 `apply()` 期就已归一成快照 —— 标 volatile 只会得到一个「改了不生效」的假面（比没有开关更糟）。要撤内置就删 `sources.json` 里那条，重启不复活。GitHub token / catalog in-flight 去重 / stale-while-revalidate → task_3.10。
+
+**测试**：358 → **370 全绿**（+9 `tests/market-defaults.test.mjs`：内置表形状与 `loadSource` 自检 / 种源一次性 / 篡改自检 / 首屏排序 / 首屏预算 3 例 / 并发-串行逐字节对拍；+3 `market-panel`：标记与状态行、下拉先填、选源重拉）。既有 358 例**零修改**通过。
+
 ## 0.9.0-rc.4 — 2026-12-06 · **面板首屏死锁修复（预发）**
 
 > desktop 真机装机暴露：面板 mount 时那一次请求若失败或永不返回，界面就永久停在空态 /「加载中…」，**切 tab 也救不回来**。本版只动 client 半三个文件，后端、路由与数据面零改动。
