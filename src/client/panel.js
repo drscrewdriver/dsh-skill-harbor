@@ -8,6 +8,7 @@ import { api as defaultApi, dict } from './api.js'
 import { FILE_STATE_LABEL } from './labels.js'
 import { createDropzone } from './dropzone.js'
 import { createMarketSection } from './market.js'
+import { createVaultSection } from './vault.js'
 
 // 分号必须有：下一行以 (function () { 开头，没有分号时 ASI 不会断句，
 // 解析成 'dsh-skill-harbor-style'(function(){...})() —— 直接
@@ -269,6 +270,21 @@ function injectStyles() {
     .dshh-mkt-actions { display: flex; gap: 6px; align-items: center; }
     .dshh-market-installs { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--dsw-alias-border, #3334); padding-top: 8px; }
     .dshh-state-unknown { background: var(--dsw-alias-surface, #9e9e9e33); color: var(--dsw-alias-text-secondary, #9e9e9e); }
+    .dshh-vault { display: flex; flex-direction: column; gap: 10px; }
+    .dshh-vault .dshh-select { padding: 4px 8px; border-radius: 4px; border: 1px solid var(--dsw-alias-border, #3336); background: var(--dsw-alias-surface, transparent); color: inherit; }
+    .dshh-vault-matrix { overflow-x: auto; }
+    .dshh-vault-table th { white-space: nowrap; font-size: 11px; opacity: 0.8; }
+    .dshh-vault-col { text-align: center !important; }
+    .dshh-vault-table td { vertical-align: top; }
+    .dshh-vault-cell { padding: 1px 6px; border-radius: 3px; font-size: 11px; }
+    .dshh-vault-cell[data-state="direct"] { background: #2e7d3233; color: #4caf50; }
+    .dshh-vault-cell[data-state="shadow"] { background: #2196f333; color: #2196f3; }
+    .dshh-vault-cell[data-state="missing"] { background: #9e9e9e33; color: #9e9e9e; }
+    .dshh-vault-cell[data-state="dangling"] { background: #c6282833; color: #f44336; }
+    .dshh-vault-cell[data-state="occupied"] { background: #ed6c0233; color: #ff9800; }
+    .dshh-vault-tag { font-size: 11px; opacity: 0.65; margin-left: 4px; }
+    .dshh-vault-name { font-weight: 600; }
+    .dshh-vault-plan { border: 1px solid var(--dsw-alias-border, #3334); border-left: 3px solid #2196f3; border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
   `
   document.head.appendChild(style)
 }
@@ -311,12 +327,16 @@ export function createPanel(options = {}) {
   // 市场区（`0.9.0-rc.0`）：只读目录浏览，首次切到该 tab 时才拉
   const market = createMarketSection({ api, t })
   let marketLoaded = false
+  // 统筹区（`0.9.0-rc.7`）：跨 agent 矩阵 + 收编向导；后端路由 0.8.0-rc.0/rc.1 就有，此前前端零入口
+  const vault = createVaultSection({ api, t })
+  let vaultLoaded = false
 
   const tabs = [
     ['overview', t.tabOverview],
     ['audit', t.tabAudit],
     ['budget', t.tabBudget],
     ['market', t.tabMarket],
+    ['vault', t.tabVault],
   ]
 
   function renderTabs() {
@@ -453,7 +473,9 @@ export function createPanel(options = {}) {
 
   function renderTable() {
     const rows = state.skills.map(skill => {
-      const shadowed = skill.shadowedBy !== null
+      // 松散判空：缺键的条目（旧服务端 / 假回包）也给读成未遮蔽。
+      // 写 `!== null` 时 `undefined !== null` 为真 → 下一行直接读 undefined.source 抛穿整张表。
+      const shadowed = skill.shadowedBy != null
       const cells = [
         el('td', { text: skill.name }),
         el('td', { text: sourceLabel(t, skill.source) }),
@@ -625,7 +647,8 @@ export function createPanel(options = {}) {
       tab === 'overview' ? renderOverview()
         : tab === 'audit' ? renderAudit()
         : tab === 'budget' ? renderBudget()
-        : market.node,
+        : tab === 'market' ? market.node
+        : vault.node,
     )
   }
 
@@ -675,6 +698,9 @@ export function createPanel(options = {}) {
         // 等于「试过一次就永不重试」——启动期抢跑失败一次就永久停在「加载中…」、切 tab 也救不回来
         // （真机 desktop 才暴露，农场格因为都是等宿主就绪后才开面板，从没踩到）。
         if (!marketLoaded) marketLoaded = await market.load()
+      } else if (tab === 'vault') {
+        // 同市场区：闸门只能在成功后关，失败时切回该 tab 还能重试
+        if (!vaultLoaded) vaultLoaded = await vault.load()
       } else {
         state.budget = await api.budget()
       }

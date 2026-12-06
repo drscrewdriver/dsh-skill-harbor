@@ -1,6 +1,6 @@
 {
   "id": "dsh-external/dsh-skill-harbor",
-  "version": "0.9.0-rc.6",
+  "version": "0.9.0-rc.7",
   "main": "./lib/index.js",
   "description": "技能港湾：技能发现、遮蔽判定、审计、拖入安装与市场目录",
   "engines": {

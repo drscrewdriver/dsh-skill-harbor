@@ -1,4 +1,21 @@
 # Changelog
+## 0.9.0-rc.7 — 2026-12-06 · **统筹 Vault 面板入口（预发）**
+
+> 用户报的第二次「能力已实现、界面摸不到」：跨 agent（Qoder / Trae / Claude Code / WorkBuddy / 千问办公…）的**来源匹配收编**，后端 0.8.0-rc.0/rc.1 就齐了，但 `src/client` 里一个调用点都没有 —— 真人只能用 token 打 HTTP。本版补前端那一半。
+
+**加**
+1. `src/client/vault.js`（新）：面板第五个 tab「统筹」。
+   - **矩阵**：列 = agent × 分格（Trae 出 `用户级` / `项目级` 两列，不合并），列头带 tier；格 = 五态徽章（直连 / 影子 / 缺失 / 悬空 / 被占），另给 `copy-only`（T4）、`link` 形态、`switch:` 键名（Trae 的 `AI.skills.enableAgentsDir`）、`DSH 内被遮蔽`、`同名异源` 标记。
+   - **收编向导**：复选框**只给有 `occupied + adoptable` 格的行**（其余行点了也不会进 `only`）→ `/vault/adopt/preview`（零写盘，列 moves / 影子动作 / conflicts / warn 档 checks）→ `/vault/adopt/apply`（**自绘两步上膛**，第二次才带 `confirm:true`）→ 成功后**重扫矩阵**并留 `runId` → `/vault/adopt/rollback`。
+2. `panel.js`：`tabs` 加 `['vault', t.tabVault]`；闸门与「市场」同一条规矩 —— **只在 `vault.load()` 成功后关**，失败时切回该 tab 还能重试（rc.4 面板首屏死锁的教训，不复犯）。
+3. 10 语 +36 键（`tabVault` / `vaultState*` 五态 / `vaultPolicy*` 三档 / `vaultMoves|Conflicts|Skipped|Shadows` / `vaultArm|Applying|Applied|RolledBack` 等）。
+
+**顺带修（本轮测试暴露的既有缺陷）**：`renderTable()` 里 `const shadowed = skill.shadowedBy !== null` —— 条目**缺这个键**时 `undefined !== null` 为真，下一行读 `undefined.source` 直接抛穿整张总览表。改松散判空 `!= null`。真 `/list` 恒给 `null`，所以此前从未在真机炸过，是假回包把它逼出来的。
+
+**未做（不假装）**：Phase 3 的影子开关 `/vault/shadow`、copy 漂移 `drift.js`、影响对照 `/vault/impact`、备份导出（task_16～24）仍缺 —— 界面上这几类**只显示不给按钮**；task_25 的「影响预览抽屉」随 `/vault/impact` 一起做，故 task_25 保持未勾。
+
+**测试**：376 → **385 全绿**（+9 `tests/vault-panel.test.mjs`：初始两钮锁死 / 分格列与五态徽章 / 复选框只给可收编行且改动作废旧计划 / preview 递 policy+only / 两步上膛与写盘后重扫 / 回滚带 runId 并复位 / 第五 tab 与失败可重试 / 缺键回包容错 / 产物内联含统筹模块）。十条修复逐条掐掉做反证，**各恰改变红**（`.tempscript/redgreen-vault.py`）。
+
 ## 0.9.0-rc.6 — 2026-12-06 · **拖入区可见性与目标根清单（预发）**
 
 > desktop 真机截图报障：「拖入技能地址」下方的**目标根 / 方式两个下拉是空的**，旁边还摆着一个能点的「应用」。三条独立成因，都在本版修掉；均为 rc.3 起就存在的缺陷，与 rc.4/rc.5 无关。

@@ -101,7 +101,7 @@
       · 判据：`tests/dropzone-ui.test.mjs` 6 例 + `integration-http` 钉 roots 形状 ✅；五条修复逐条掐掉即变红（反证有效）✅
       · 纪律：**作者样式表里给元素声明 display，就会废掉 `hidden` 属性** —— 用 `hidden` 控可见性的组件必须同时补 `[hidden]{display:none !important}`，否则「未就绪态」在界面上长得像「功能坏了」
 
-- [ ] task_3.12: **Vault 收编（来源匹配 → 移动到 SSOT）的面板入口**（用户 2026-12-06 明确：本轮只记账，不动实现）
+- [x] task_3.12: **Vault 收编（来源匹配 → 移动到 SSOT）的面板入口**（用户 2026-12-06 明确：本轮只记账，不动实现 → 同日晚些改线，已发成 `0.9.0-rc.7`）
       · 后端**已实现**（0.8.0 线）：`/vault/matrix`、`/vault/adopt/preview|apply|rollback`；`vault/migrate.js` 的 `planAdopt()` 吃矩阵行、按 agent/scope 匹配来源、分 tier 出动作（T1 免影子 / T2 用户级 link / T3 link / T4 copy），零写盘 dry-run，`applyAdopt()` 逐条失败回滚该条，`rollback(runId)` 整链还原
       · 前端**零入口**：`src/client/api.js` 有 4 个 `vault*` 方法，但 `src/client/**` 全文再无一处调用（面板只有 总览/审计/预算/市场 四个 tab）→ 真人只能用脚本驱动，界面摸不到
       · 要做：面板加「统筹」区（矩阵视图 + 勾选条目 → preview 计划表 → 两步确认 apply → runId 回滚），10 语新键，面板测试钉「未 confirm 不落盘」
