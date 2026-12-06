@@ -87,6 +87,7 @@ const COLUMNS = [
   { key: 'trae:user', agent: 'trae', label: 'Trae', tier: 'T2', scope: 'user', splitCells: true },
   { key: 'trae:project', agent: 'trae', label: 'Trae', tier: 'T2', scope: 'project', splitCells: true },
   { key: 'qwenwork', agent: 'qwenwork', label: '千问办公', tier: 'T4', scope: 'all', splitCells: false },
+  { key: 'workbuddy', agent: 'workbuddy', label: 'WorkBuddy', tier: 'T3', scope: 'all', splitCells: false },
 ]
 
 const ROWS = [
@@ -109,13 +110,26 @@ const ROWS = [
     ssotReal: null,
     cells: [
       { agent: 'codex', label: 'Codex', tier: 'T1', scope: 'user', kind: 'shared', splitCells: false, state: 'missing' },
-      { agent: 'trae', label: 'Trae', tier: 'T2', scope: 'user', kind: 'private', splitCells: true, state: 'occupied', adoptable: true, copyOnly: true },
+      { agent: 'trae', label: 'Trae', tier: 'T2', scope: 'user', kind: 'private', splitCells: true, state: 'occupied', adoptable: true, copyOnly: true, realpath: 'C:/home/.trae-cn/skills/private-only-skill' },
       { agent: 'trae', label: 'Trae', tier: 'T2', scope: 'project', kind: 'shared', splitCells: true, state: 'missing' },
-      { agent: 'qwenwork', label: '千问办公', tier: 'T4', scope: 'user', kind: 'private', splitCells: false, state: 'dangling', form: 'link' },
+      { agent: 'qwenwork', label: '千问办公', tier: 'T4', scope: 'user', kind: 'private', splitCells: false, state: 'dangling', form: 'link', realpath: null },
     ],
     columnStates: { codex: 'missing', 'trae:user': 'occupied', 'trae:project': 'missing', qwenwork: 'dangling' },
     conflicts: ['claude'],
     dshShadow: 'project-dsh',
+  },
+  {
+    // 不合法但真能收到的回包（部分扫描 / 旧服务端）：不在主库却报着共享 direct。
+    // 来源只认私有格，否则会出现「不在主库却声称从 Codex 直连」这种自相矛盾的行
+    name: 'partial-payload-skill',
+    ssot: false,
+    ssotReal: null,
+    cells: [
+      { agent: 'codex', label: 'Codex', tier: 'T1', scope: 'user', kind: 'shared', splitCells: false, state: 'direct', realpath: 'C:/home/.agents/skills/x' },
+      { agent: 'workbuddy', label: 'WorkBuddy', tier: 'T3', scope: 'user', kind: 'private', splitCells: false, state: 'occupied', realpath: 'C:/home/.workbuddy/skills/partial-payload-skill' },
+    ],
+    columnStates: { codex: 'direct', workbuddy: 'occupied' },
+    conflicts: [],
   },
 ]
 
@@ -330,8 +344,31 @@ test('总览对缺键回包容错：shadowedBy 缺席不得抛穿整张表', asy
   assert.ok(textOf(panel.node).includes('demo'), '缺键条目仍要上表')
 })
 
+test('来源标记：主库行标 SSOT，未入库行标出哪个 agent:scope 持有它（带真实路径 title）', async () => {
+  const h = harness()
+  await h.vault.load()
+  const labels = findAll(h.node, 'dshh-vault-source-label')
+  assert.equal(labels.length, 3, '每行一个「来源:」前缀')
+  assert.equal(labels[0].textContent, '来源:')
+  const chips = findAll(h.node, 'dshh-vault-source')
+  const chipText = chips.map(c => c.textContent)
+  // 行一在 SSOT 里：来源就是主库，不要把五个共享 direct 列当成存放位置重列
+  assert.equal(chipText[0], '主库')
+  // 行二只存在于外部私有目录：逐个标出来（真机上这些列就在横向滚动区外）
+  assert.equal(chipText[1], 'Trae · 用户级 · 被占')
+  assert.equal(chipText[2], '千问办公 · 悬空')
+  // 行三：部分回包把共享 direct 与私有 occupied 混在一起 → 只认私有那格
+  assert.deepEqual(chipText.slice(3), ['WorkBuddy · 被占'], '共享格不进来源')
+  assert.ok(!chipText.some(x => x.includes('Codex')), '共享格的 direct 不是存放位置')
+  assert.ok(!chipText.some(x => x.includes('项目级')), 'missing 的共享分格不进来源')
+  assert.equal(chips[1].attrs.title, 'C:/home/.trae-cn/skills/private-only-skill', 'title 挂真实路径')
+  assert.equal(chips[2].attrs.title, undefined, '悬空格无目标路径就不给 title')
+  assert.ok(textOf(find(h.node, 'dshh-market-status')).includes('列 5'), '列数上看板')
+})
+
 test('产物面：统筹模块被内联进 lib/client.js（build-client 拓扑认到它）', () => {
   const bundle = readFileSync('lib/client.js', 'utf8')
   assert.ok(bundle.includes('createVaultSection'), '内联产物要有 createVaultSection')
-  assert.ok(bundle.includes(".dshh-vault-plan"), '面板样式串要带统筹规则')
+  assert.ok(bundle.includes('.dshh-vault-plan'), '面板样式串要带统筹规则')
+  assert.ok(bundle.includes('.dshh-vault-source {'), '样式串要带来源芯片规则（带花括号：只写类名会被 .dshh-vault-source-label 满足）')
 })

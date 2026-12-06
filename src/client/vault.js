@@ -230,6 +230,7 @@ export function createVaultSection(options = {}) {
       parts.push(`${t.vaultStateOccupied || 'occupied'} ${s.conflict}`)
     }
     parts.push(`${t.vaultAdoptable || 'adoptable'} ${adoptableNames().length}`)
+    parts.push(`${t.vaultColumns || 'columns'} ${state.columns.length}`)
     statusLine.textContent = parts.join(' · ')
   }
 
@@ -249,6 +250,35 @@ export function createVaultSection(options = {}) {
       occupied: t.vaultStateOccupied,
     }
     return map[cell] ?? cell
+  }
+
+  /**
+   * 这一行的**来源**（实体文件在哪）。
+   *
+   * 不这么干真机上就读不懂：面板宽度和 10 列不成比例，后面的列被横向截掉，
+   * 于是一条只存在于千问办公目录的技能看上去是「全列缺失却带个勾选框」，
+   * 像坏了而不是「你还没扫到右边」。列在右侧也算不出来，就把答案直接标在行名旁。
+   * @returns {Array<{label:string, path:string|null}>}
+   */
+  function sourceChips(row) {
+    if (row.ssot === true) {
+      return [{ label: t.vaultSsot || 'SSOT', path: row.ssotReal ?? null }]
+    }
+    const out = []
+    for (const cell of row.cells ?? []) {
+      // 只算私有格：共享格的 direct 是「原生读主库」这种读取方式，不是存放位置
+      if (cell.kind !== 'private' || cell.state === 'missing') continue
+      // 后缀只在分格家给：列头的口径就是 `splitCells ? scope : 'all'`，
+      // 拿 cell.scope 本身判会给千问办公这种不分格的家挂上个多余的「用户级」
+      const suffix = cell.splitCells !== true
+        ? ''
+        : cell.scope === 'project' ? ` · ${t.vaultScopeProject || 'project'}` : ` · ${t.vaultScopeUser || 'user'}`
+      out.push({
+        label: `${cell.label ?? cell.agent}${suffix} · ${stateText(cell.state)}`,
+        path: cell.realpath ?? null,
+      })
+    }
+    return out.length > 0 ? out : [{ label: '—', path: null }]
   }
 
   function renderTable() {
@@ -300,6 +330,14 @@ export function createVaultSection(options = {}) {
       nameTd.append(vltMk('span', { className: 'dshh-vault-name', text: row.name }, doc))
       if (row.ssot !== true) {
         nameTd.append(vltMk('span', { className: 'dshh-vault-tag', text: t.vaultNotInSsot || 'not in SSOT' }, doc))
+      }
+      // 来源紧跟行名：列被横向截掉时这是唯一能看出「这条从哪来」的地方
+      const chips = sourceChips(row)
+      nameTd.append(vltMk('span', { className: 'dshh-vault-source-label', text: `${t.vaultSource || 'source'}:` }, doc))
+      for (const chip of chips) {
+        const tag = vltMk('span', { className: 'dshh-vault-source', text: chip.label }, doc)
+        if (chip.path !== null) tag.setAttribute('title', chip.path)
+        nameTd.append(tag)
       }
       if (row.dshShadow !== undefined) {
         nameTd.append(vltMk('span', { className: 'dshh-shadow-tag', text: `${t.vaultDshShadow || 'shadowed'}: ${row.dshShadow}` }, doc))

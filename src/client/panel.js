@@ -283,6 +283,8 @@ function injectStyles() {
     .dshh-vault-cell[data-state="dangling"] { background: #c6282833; color: #f44336; }
     .dshh-vault-cell[data-state="occupied"] { background: #ed6c0233; color: #ff9800; }
     .dshh-vault-tag { font-size: 11px; opacity: 0.65; margin-left: 4px; }
+    .dshh-vault-source-label { font-size: 11px; opacity: 0.6; margin-left: 6px; }
+    .dshh-vault-source { display: inline-block; font-size: 11px; margin-left: 3px; padding: 0 5px; border-radius: 999px; border: 1px solid var(--dsw-alias-border, #3336); color: var(--dsw-alias-text-secondary, #8ab4f8); }
     .dshh-vault-name { font-weight: 600; }
     .dshh-vault-plan { border: 1px solid var(--dsw-alias-border, #3334); border-left: 3px solid #2196f3; border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
   `
