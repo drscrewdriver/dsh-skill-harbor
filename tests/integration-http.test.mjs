@@ -118,6 +118,14 @@ test('集成：反代前缀下 GET /list 正常返回 200 与技能列表', asyn
     assert.ok(demo !== undefined, '应扫到 demo 技能')
     assert.equal(demo.fileState, 'editable')
     assert.equal(demo.writable, true)
+    // 拖入区的「目标根」下拉靠这个字段填（rc.6）：缺了它，面板在首次预览前只能给一个空下拉
+    assert.ok(Array.isArray(payload.roots), '/list 必须回 roots 清单')
+    const project = payload.roots.find(root => root.source === 'project-dsh')
+    assert.ok(project !== undefined, '临时工仓里存 .git 且已建 .dsh/skills，必须扫到 project-dsh')
+    assert.equal(project.path, join(harness.skillsDir))
+    assert.equal(typeof project.rank, 'number')
+    assert.equal(project.writable, true)
+    assert.ok(payload.roots.every(root => root.source !== 'bundled' || root.writable === false), 'bundled 根恒只读')
   } finally {
     await harness.close()
   }

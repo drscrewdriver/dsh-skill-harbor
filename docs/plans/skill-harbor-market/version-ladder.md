@@ -42,6 +42,7 @@
 | **0.9.0-rc.3** | **界面文案修正（GUI 取证发现）**：卸载上膛态 `marketConfirmYes`→新键 `marketUninstallYes`（10 语）+ 已装区行首同名去重；**无功能面改动** | 是 | 仅 rc.4 组 | rc.2 | 面板断言改指新键 + 无头 web 格上膛态读「确认卸载」 | `v0.9.0-rc.3` / Pre-release / npm `rc` |
 | **0.9.0-rc.4**（**可选**） | **第三方目录适配器**：`market/registry.js`（SkillHub/ClawHub/ModelScope，缺字段即丢）+ `marketExtraHosts` 配置（默认空 → 403） | 否（默认关闭） | 仅 rc.4 组 | rc.2 | mock 三目录响应 + 未配置 host 403 | `v0.9.0-rc.3` → npm `--tag rc` → `--prerelease` |
 | **0.9.0-rc.5** | **内置市场源 + 首屏可用性**：`market/defaults.js`（5 个内置源，全钉 40 位 sha，仅在 `sources.json` 不存在时种一次）+ catalog 首屏最多扫 2 个未缓存源（其余 `deferred` 可见）+ 源内 4 路并发抓取 + 面板下拉先由 `/market/sources` 填、选源即重拉 + catalog 超时分级（30s / 120s） | **是**（首启即有内容，市场不再永久「加载中」） | 仅 rc.5 组 | rc.4 | 内置表逐条过 `loadSource` 自检 + 种源一次性 + 首屏预算 3 例 + 并发/串行逐字节对拍 | 计划未列本版（真机报障插队）；第三方目录适配器后置 |
+| **0.9.0-rc.6** | **拖入区可见性与目标根清单**：样式补 `[hidden] … !important`（作者样式的 `display:flex` 压过 UA 规则，控件在没预览时恒可见）+ `/list` 增返 `roots` 清单并由面板递给拖入区（`setRoots` 此前是死 API）+ 无预览时「应用」显式禁用 | **是**（下拉不再空、按钮不再假面） | 仅 rc.6 组 | rc.5 | `tests/dropzone-ui.test.mjs` 6 例 + `integration-http` roots 断言；五条修复逐条掐掉即变红 | 真机 desktop 截图报障；Vault 收编面板入口记为 task_3.12 |
 | **0.9.0** | 晋级：**只改双清单版本 + CHANGELOG 措辞**，rebuild，`lib/` 与末个 rc 归一后逐字节一致 | **是**（latest 指针） | 全量回归 | 末个 rc | `check-release --promotion-of v0.9.0-rc.X` ⑤ 过 | `v0.9.0` → npm `--tag latest` → Release **不带** `--prerelease` + `gh release edit --latest` |
 
 **rc 数是上限提案，不是配额**：某增量无法独立自证价值就合并，**严禁事后补假 tag**（CHANGELOG 已记 0.4.0–0.5.3 全 deprecate 的代价）。
@@ -99,6 +100,14 @@
 - 冻结点：`sources.json` 的**权威地位不变** —— 内置只在文件不存在时种一次，不引入「虚拟源层」与两层合并；`FIRST_SCREEN_SOURCES=2`、`resolveConcurrency=4` 为常量（本版不做配置项）。
 - 红判据回退：内置表任一条 sha 被改坏 → `loadSource` id 不自洽，读盘即丢并回报 `id-mismatch`（不是静默少一个源）；首屏预算若把用户刚加的源挤掉 → `sourceRank` 恒把自配源排前，测试钉住。
 - 明确不做：「内置源开关」（volatile 假面，理由见 findings §10 追加四）、GitHub token、catalog in-flight 去重（→ task_3.10）。
+
+
+### 0.9.0-rc.6 · 拖入区可见性与根清单（tasks 3.11）
+
+- scope：`src/client/panel.js`（样式串 + `state.roots` + `setRoots` 接线）+ `src/client/dropzone.js`（初始禁用、`setRoots` 守卫）+ `src/routes/index.js`（`/list` 增 `roots` 字段）。数据面、安装面零改动。
+- 冻结点：`/list` 的 `roots` 只回 `{source, path, rank, writable}`，不回绝对 allowlist（写路由仍只认服务端 `snapshot.allowlist`）。
+- 红判据回退：若某服务端不返回 roots → `setRoots` 空数组直接返回，已填的下拉不被洗掉（测试钉住）。
+- 记账未做：Vault 收编面板入口（task_3.12）、面板加源入口（task_3.7）。
 
 ### 0.9.0 · 晋级（tasks 4.3）
 
@@ -182,6 +191,7 @@
 | 0.9.0-rc.3 | `9160940` | ✅ 已推（`v0.9.0-rc.3`，单 tag 批次） | ✅ npm `0.9.0-rc.3` 上架，shasum `e1e59d3fd39ee84e50d2f62e46aada66d42f4129`（与 CI 日志一致），dist-tags `rc=0.9.0-rc.3`、`latest=0.7.0` 未动 | ✅ Pre-release `v0.9.0-rc.3`（published 2026-12-05T22:02:43Z） | 352→**353 全绿** | 纯界面文案修正（卸载上膛态「确认卸载」+ 行首同名去重）。`check-release --version 0.9.0-rc.3` ①–④ PASS；`verify-package --offline --repo .` V1–V4 + V6a/V6b ALL PASS。**真机复核已完成**（装 `harbor-0.9.0-rc.3-gui.tgz` 进 0.2.2-rc.5 格并重启）：上膛态按钮 `text=确认卸载 / pass:true`，行首 `gui-label-probe @ anthropics/skills · user-dsh` 名字出现 1 次。复核时 `raw.githubusercontent.com` 对本机 ECONNRESET（`api.github.com` 正常），端到端安装装不出来 → 改用 `upsertInstall` 手工种一条台账（反篡改 id 合法）验 UI，验完由 `/market/uninstall` 清干净（`skills` 根空、台账 0）——**这条只算 UI 文案证据，不算端到端安装** |
 | 0.9.0-rc.4 | `ad1e780` + `6152aea` | ☐ **未 tag**（等真人 GUI 复核） | ☐ 未 publish | ☐ | 353→**358 全绿**（+4 面板首屏、+1 产物冒烟） | 实际交付的不是计划里的「第三方目录」，而是 desktop 真机报障的**面板首屏死锁** + 本版内发现的**内联器丢 import 别名**（设置面白板的直接原因）。`check-release --version 0.9.0-rc.4` ①–④ PASS、`verify-package --offline` V1–V6 ALL PASS；**先装后发**：`file:...rc.4-r2.tgz` 已装进真实 desktop profile 并逐文件 sha256 对平（装机件里 `const defaultApi = api` 绑定行可指认）。tag 若放行应落 `6152aea`（该提交版本即 rc.4，逐版独立 tag 纪律未破） |
 | 0.9.0-rc.5 | 113f016 | ☐ | ☐ | ☐ | 358→**370 全绿**（+9 defaults、+3 面板） | **内置市场源**（5 个钉死 sha，适配器口径实测）+ **首屏联网预算 2 源** + **源内 4 路并发** + catalog 超时分级。第三方目录适配器（原计划 rc.4）仍未做，后置 |
+| 0.9.0-rc.6 | 本次提交 | ☐ | ☐ | ☐ | 370→**376 全绿**（+6 dropzone-ui；integration 的 /list 用例内追加 roots 断言） | 拖入区三条独立缺陷（作者样式压过 UA `[hidden]` / `setRoots` 死 API + `/list` 无 roots / 无预览时按钮假面）。五条修复逐条掐掉做反证，各恰改变红。Vault 收编面板入口按用户指示只记 task_3.12 |
 | 0.9.0 | — | ☐ | ☐ | ☐ | — | 晋级 latest |
 
 ### 7b. 发布终态核对（2026-12-06 实机）

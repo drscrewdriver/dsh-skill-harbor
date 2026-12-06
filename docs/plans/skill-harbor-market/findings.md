@@ -165,3 +165,11 @@
 - 第一版盘点**十个树读取全 404 是我 URL 少了 `/repos` 前缀**，不是仓库不存在：把工具错误读成外部事实前，先跑一次已知能通的对照（这里用 rc.0 就钉过的 `anthropics/skills` 做基准，sha 回读一致才判其余有效）。
 - 首屏提速的三条实测依据：单源强制刷新 **60.3s / 23 次抓取**，命中缓存 **11ms / 20 条**；`raw.githubusercontent.com` 对本机间歇 ECONNRESET（node 三次 1 成 2 败、curl 23.7s 超时），`api.github.com` 稳定。所以 ① 源内并发（4 路）② 首屏最多 2 个未缓存源 ③ 超时分级（首屏 30s / 刷新与单源 120s）都是必要的，缺一就退化成「永远加载中」。
 - 种源挂载点选 `registerRoutes` 而不是 `apply()` 的实证理由：`provider-contract.test.mjs:318` 与 `phase5b-inject.test.mjs:41` 都拿**假 ctx 直调 `apply`**，config 缺 `dshHome` 时 `normalizeConfig` 会回落真实 `~/.dsh` → 跑一次 `npm test` 就把内置源写进开发机。跑完 rc.5 全量单测后复核：真实 `sources.json` 仍 1 条、mtime 未变。
+
+### §10 追加五（拖入区空下拉的三条成因，rc.6，2026-12-06）
+
+- **`hidden` 属性会被作者样式废掉**：`dropzone.js` 一直用 `node.hidden = true` 隐藏控件行，但同一个 style 标签里有 `.dshh-drop-row { display: flex; … }`。CSS 层叠里**作者样式表的 display 声明永远压过 UA 样式表的 `[hidden]{display:none}`**（与特异性无关），于是控件恒可见。真机表现就是用户截图那句「目标根 方式 空」。修法：`.dshh-root [hidden] { display: none !important; }`。纪律：凡用 `hidden` 控可见性，且该元素命中了带 `display` 的作者规则，就必须补 `[hidden]` 兜底。
+- **`setRoots` 是死 API**：`createDropzone` 的 `deps.roots` 从未被传（`panel.js` 只传 `{api, t, refresh}`），导出的 `setRoots()` 全仓零调用，且 `/list` 回包压根没有 roots 字段 —— 三层同时断，所以「目标根」下拉只能靠预览结果的 `placement` 填，未预览前必然为空。现 `/list` 增返 `roots:[{source,path,rank,writable}]`（`snap.roots` 已在内存里，零额外 IO），`fetchOverview()` 里 `dropzone.setRoots(state.roots)`。
+- **静默 return 的按钮 = 假面交互**：`doApply` 首行 `if (!state.preview) return` 让「应用」在没预览时可点而无任何反馈。现初始态与 `renderPreview` 都显式 `applyBtn.disabled`。同类的还有一条：输入框为空时点「解析」只写 `msg`（有反馈，保留）。
+- 反证记录：五条修复逐条掐掉（CSS 规则 / setRoots 接线 / 初始禁用 / 空数组守卫 / /list roots 字段），对应测试各恰改变红；恢复后 `dropzone-ui` 6 例与 `integration-http` 全绿。
+- Vault 线现状复核（只记账）：后端 `planAdopt/applyAdopt/rollback` + 4 条 `/vault/*` 路由齐全，`src/client/api.js` 有 4 个 `vault*` 方法，但 `src/client/**` 里**无任何调用方** → 面板无入口。与 task_3.7 同族。

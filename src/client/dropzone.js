@@ -92,6 +92,8 @@ export function createDropzone(deps) {
   controls.hidden = true
   card.hidden = true
   actionRow.hidden = true
+  // 初始态就得禁用：renderPreview 只在有结果时跑，构造完到首次预览之间那段不能留个能点的空钮
+  applyBtn.disabled = true
 
   function fillRoots(roots) {
     rootSel.replaceChildren(
@@ -104,7 +106,16 @@ export function createDropzone(deps) {
 
   function renderPreview() {
     const p = state.preview
-    if (!p) { card.hidden = true; controls.hidden = true; actionRow.hidden = true; return }
+    if (!p) {
+      card.hidden = true
+      controls.hidden = true
+      // 没预览时「应用」必须锁住：旧写法只靠 doApply 首行 `if (!state.preview) return`，
+      // 按钮看上去可点、点了什么都不发生（真机上这被读成「功能坏了」）。
+      actionRow.hidden = true
+      applyBtn.disabled = true
+      return
+    }
+    applyBtn.disabled = false
     card.hidden = false
     controls.hidden = false
     actionRow.hidden = false
@@ -279,6 +290,13 @@ export function createDropzone(deps) {
 
   return {
     node: root,
-    setRoots(roots) { fillRoots(roots) },
+    /**
+     * 面板把 /list 的根清单递过来（rc.6）。空数组不写：否则一次旧服务端的回包就会
+     * 把已经填好的下拉洗成空白，而那时用户已经在预览卡上了。
+     */
+    setRoots(roots) {
+      if (!Array.isArray(roots) || roots.length === 0) return
+      fillRoots(roots)
+    },
   }
 }

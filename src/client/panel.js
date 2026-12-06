@@ -236,6 +236,10 @@ function injectStyles() {
     .dshh-dup-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 12px; }
     .dshh-dup-meta { opacity: 0.6; }
     .dshh-dup-winner { color: #4caf50; font-weight: 600; }
+    /* [hidden] 必须能真的藏起来：下面 .dshh-drop-row 等规则带作者样式的 display:flex，
+     * 优先级高于 UA 的 [hidden]{display:none} —— 不补这条 !important，拖入区的
+     * 「目标根/方式/应用/取消」会在还没预览时就摆在桌上（真机 desktop 看到的空下拉）。 */
+    .dshh-root [hidden] { display: none !important; }
     .dshh-drop { border: 1px dashed var(--dsw-alias-border, #3336); border-radius: 6px; padding: 10px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
     .dshh-drop-title { font-weight: 600; }
     .dshh-drop-area { padding: 16px; text-align: center; border-radius: 6px; background: var(--dsw-alias-surface, #ffffff08); cursor: pointer; opacity: 0.8; }
@@ -296,7 +300,7 @@ export function createPanel(options = {}) {
   injectStyles()
 
   let tab = 'overview'
-  let state = { skills: [], duplicates: [], totals: {}, disabled: [], audit: null, budget: null, error: null }
+  let state = { skills: [], duplicates: [], totals: {}, disabled: [], roots: [], audit: null, budget: null, error: null }
   let destroyed = false
 
   const root = el('div', { className: 'dshh-root' })
@@ -640,6 +644,9 @@ export function createPanel(options = {}) {
       state.disabled = Array.isArray(disabledInfo?.disabled) ? disabledInfo.disabled : []
       state.duplicates = data.duplicates ?? []
       state.totals = data.totals ?? {}
+      // 根清单交给拖入区：目标根下拉在首次预览前就得有内容（/list 本地读盘，零网络）
+      state.roots = Array.isArray(data.roots) ? data.roots : []
+      dropzone.setRoots(state.roots)
       state.error = null
       return state.skills.length > 0
     } catch (error) {

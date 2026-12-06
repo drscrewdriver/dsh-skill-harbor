@@ -95,6 +95,19 @@
       · catalog 的 in-flight 去重：现在只有 `install-apply` 有 `inFlight`，两个窗口同开市场就是重复扫
       · stale-while-revalidate：过期缓存先回旧表再后台补（现在 `expired` 一律当 miss，界面就空着）
 
+- [x] task_3.11: **拖入区「目标根 / 方式」空下拉**（desktop 真机截图报障 → 已发成 `0.9.0-rc.6`）
+      · 三条独立成因：① 样式串 `.dshh-drop-row { display: flex }` 是作者样式，压过 UA 的 `[hidden]{display:none}` → 控件在**没预览时**也恒可见；② `createDropzone({ api, t, refresh })` 没传 roots、`setRoots()` 全仓零调用、且 `/list` 回包**不含 roots** → 目标根下拉在首次预览前必然为空；③ 无预览时「应用」看上去可点，实际 `doApply` 首行静默 `return`
+      · 修：补 `.dshh-root [hidden] { display: none !important; }`；`/list` 增返 `roots:[{source,path,rank,writable}]` 并由 `fetchOverview()` 递给拖入区；`applyBtn.disabled` 在初始与每次 renderPreview 显式置位；`setRoots` 空数组不覆盖已填内容
+      · 判据：`tests/dropzone-ui.test.mjs` 6 例 + `integration-http` 钉 roots 形状 ✅；五条修复逐条掐掉即变红（反证有效）✅
+      · 纪律：**作者样式表里给元素声明 display，就会废掉 `hidden` 属性** —— 用 `hidden` 控可见性的组件必须同时补 `[hidden]{display:none !important}`，否则「未就绪态」在界面上长得像「功能坏了」
+
+- [ ] task_3.12: **Vault 收编（来源匹配 → 移动到 SSOT）的面板入口**（用户 2026-12-06 明确：本轮只记账，不动实现）
+      · 后端**已实现**（0.8.0 线）：`/vault/matrix`、`/vault/adopt/preview|apply|rollback`；`vault/migrate.js` 的 `planAdopt()` 吃矩阵行、按 agent/scope 匹配来源、分 tier 出动作（T1 免影子 / T2 用户级 link / T3 link / T4 copy），零写盘 dry-run，`applyAdopt()` 逐条失败回滚该条，`rollback(runId)` 整链还原
+      · 前端**零入口**：`src/client/api.js` 有 4 个 `vault*` 方法，但 `src/client/**` 全文再无一处调用（面板只有 总览/审计/预算/市场 四个 tab）→ 真人只能用脚本驱动，界面摸不到
+      · 要做：面板加「统筹」区（矩阵视图 + 勾选条目 → preview 计划表 → 两步确认 apply → runId 回滚），10 语新键，面板测试钉「未 confirm 不落盘」
+      · 判据：全新 profile 在界面里完成 矩阵查看 → 收编一条 → 回滚，全程不碰脚本
+      · 同族缺口：task_3.7（面板加源入口）。两条都是「能力已实现、界面缺入口」，可并版做
+
 ## Phase 4: 第三方目录（可选，`0.9.0-rc.4`；无真实需求则整版跳过不占号）
 - [ ] task_4.1: `src/market/registry.js` — 第三方目录适配器（SkillHub/ClawHub/ModelScope），字段缺失即丢
       · 验证：mock 三个目录响应，缺字段条目不出现在 catalog

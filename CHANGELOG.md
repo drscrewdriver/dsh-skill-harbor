@@ -1,4 +1,18 @@
 # Changelog
+## 0.9.0-rc.6 — 2026-12-06 · **拖入区可见性与目标根清单（预发）**
+
+> desktop 真机截图报障：「拖入技能地址」下方的**目标根 / 方式两个下拉是空的**，旁边还摆着一个能点的「应用」。三条独立成因，都在本版修掉；均为 rc.3 起就存在的缺陷，与 rc.4/rc.5 无关。
+
+**修**
+1. **作者样式压过 UA 规则**：`dropzone.js` 靠 `controls.hidden = true` / `actionRow.hidden = true` 隐藏控件，但样式串里 `.dshh-drop-row { display: flex; … }` 是**作者样式表的 display 声明**，优先级高于 UA 样式表的 `[hidden]{display:none}` —— 于是 `hidden` 完全无效，没预览时「目标根/方式/应用/取消」就摆在桌上。补一条 `.dshh-root [hidden] { display: none !important; }`。
+2. **`setRoots` 是死 API**：`panel.js` 调 `createDropzone({ api, t, refresh })` 时**没传 roots**，`setRoots()` 全仓零调用，而 `/list` 回包**根本没有 roots 字段** → 目标根下拉在首次预览前 100% 是空的。现 `/list` 增返 `roots: [{source, path, rank, writable}]`（本地读盘，零网络），`fetchOverview()` 把它递给拖入区。
+3. **假面按钮**：没预览时点「应用」只走 `doApply` 首行 `if (!state.preview) return`，看上去可点、点了什么都不发生。现初始与每次 `renderPreview` 都显式置 `applyBtn.disabled`。
+4. `setRoots` 加空数组守卫：旧服务端回包没有 roots 时，不该把已填好的下拉洗成空白。
+
+**测试**：370 → **376 全绿**（+6 `tests/dropzone-ui.test.mjs`：未预览时 hidden+禁用、setRoots 填充与守卫、预览后解禁与 modes 填充、placement 覆盖与默认可写根、样式串 `[hidden]` 兜底规则、面板把 /list roots 递到拖入区；`integration-http` 的既有 `/list` 用例里追加 roots 形状断言，不新增计数）。五条修复各做过**掐掉即变红**的反证（逐条：CSS 规则 / setRoots 接线 / 初始禁用 / 空数组守卫 / /list roots 字段）。
+
+**顺带记账（未做）**：Vault 收编（矩阵行 → 按 agent/scope 来源匹配 → 分 tier 移动到 SSOT，含 dry-run 与整链回滚）**后端齐全但面板零入口** —— `api.js` 的 4 个 `vault*` 方法在 `src/client/**` 无任何调用方。与 task_3.7（面板加源入口）同属「能力已实现、界面摸不到」，记为 task_3.12。
+
 ## 0.9.0-rc.5 — 2026-12-06 · **内置市场源 + 首屏可用性（预发）**
 
 > desktop 真机装机暴露：面板到现在**没有加源入口**（task_3.7 未落地），全新用户打开「市场」只会看到「没有匹配的条目，或尚未添加仓库源」，且在界面里没有任何办法加源。本版内置 5 个源，并把「首屏」这件事真正做完。
