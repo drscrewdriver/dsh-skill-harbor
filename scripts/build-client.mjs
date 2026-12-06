@@ -232,6 +232,14 @@ for (const file of order) {
   const mod = modules.get(file)
   chunks.push('')
   chunks.push('    // ===== ' + rel(file) + ' =====')
+  // import 别名必须落成绑定语句：内联只是「丢掉 import 行 + 拼模块体」，别名本地名不会
+  // 凭空出现。漏这一步 = 运行期 ReferenceError，而 src 侧单测全绿（它跑的是 ESM，
+  // 原生认别名），只有装机产物会炸 —— 2026-12-06 rc.4 真机白板就是这么来的。
+  for (const imp of mod.imports) {
+    for (const n of imp.named) {
+      if (n.local !== n.imported) chunks.push('    const ' + n.local + ' = ' + n.imported)
+    }
+  }
   for (const line of mod.body) {
     chunks.push(line === '' ? '' : '    ' + line)
   }
@@ -270,6 +278,19 @@ if (!code.includes("id: '" + pkgName + "'")) {
 
 const outsideIife = code.split('\n').filter(line => /^(const|let|class)\s/.test(line))
 if (outsideIife.length > 0) fail('产物顶层出现声明（会污染全局词法作用域）：' + outsideIife[0])
+
+// 别名绑定自检：每个 `x as y` 的 y 必须在产物里有声明行，漏了就是上面的循环没覆盖到
+for (const file of order) {
+  for (const imp of modules.get(file).imports) {
+    for (const n of imp.named) {
+      if (n.local === n.imported) continue
+      if (!code.includes('const ' + n.local + ' = ' + n.imported)) {
+        fail('别名闸：' + rel(file) + ' 的 `import { ' + n.imported + ' as ' + n.local
+          + ' }` 没在产物里落成绑定声明（运行期会 ReferenceError）')
+      }
+    }
+  }
+}
 
 mkdirSync(dirname(OUT), { recursive: true })
 writeFileSync(OUT, code, 'utf8')

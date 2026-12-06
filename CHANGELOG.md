@@ -11,7 +11,11 @@
 
 **为什么既有单测没拦住**：panel 相关测试全部在「服务端已就绪」之后构造面板，从未模拟首帧请求失败或挂起。新增 `tests/panel-load.test.mjs` 4 例专门钉住这三条行为，并含反向断言（长任务不被超时打断、本地读盘不套超时）。
 
-**测试**：353 → **357 全绿**（+4：空表重试 / 抛错重试 / 闸门失败可重来 / 超时信号覆盖面）。
+**工具链断裂（本版内发现并修）**：上面那版为了开测试注入点写了 `import { api as defaultApi }`，而 `scripts/build-client.mjs` 虽然头注释声称支持别名，实现里**只丢 import 行、从不发出别名绑定** —— 产物里 `defaultApi` 有使用无声明，装机后 `createPanel` 一进来就 `ReferenceError: defaultApi is not defined`，表现为**设置面白板**（真机 desktop 0.2.2-rc.5 的 diag 直接记下这条）。src 侧单测跑的是 ESM、原生认别名，所以全绿；`apply` 期契约测试也不调 `createPanel`，同样绿。两层修：
+- `scripts/build-client.mjs`：拼装时对每个 `x as y` 发出 `const y = x`，并加**别名闸**（产物里没有该绑定声明就 fail 构建）。
+- `tests/client-bundle.test.mjs`：新增一条**直接调产物 `createPanel`** 的冒烟（带 DOM 桩）。已做过双重置验证：把别名发射和别名闸同时哑掉，该冒烟仍报 `ReferenceError` 变红；恢复后转绿。
+
+**测试**：353 → **358 全绿**（+4：空表重试 / 抛错重试 / 闸门失败可重来 / 超时信号覆盖面；+1：产物 createPanel 冒烟）。
 
 ## 0.9.0-rc.3 — 2026-12-06 · **卸载按钮文案修正 + 台账行首去重（预发）**
 

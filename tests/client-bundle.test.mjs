@@ -24,6 +24,35 @@ const ReactStub = {
   useEffect: () => undefined,
 }
 
+/** 最小 DOM 桩：够 createPanel 真跑一遍（injectStyles + 建 tab 栏）。 */
+function makeDocStub() {
+  const makeNode = (tag) => ({
+    tagName: tag,
+    children: [],
+    attrs: {},
+    className: '',
+    textContent: '',
+    value: '',
+    listeners: {},
+    setAttribute(k, v) { this.attrs[k] = v },
+    removeAttribute(k) { delete this.attrs[k] },
+    getAttribute(k) { return this.attrs[k] ?? null },
+    append(...kids) { this.children.push(...kids) },
+    appendChild(kid) { this.children.push(kid); return kid },
+    replaceChildren(...kids) { this.children = [...kids] },
+    addEventListener(type, fn) { this.listeners[type] = fn },
+    remove() {},
+  })
+  return {
+    createElement: makeNode,
+    createTextNode: (t) => ({ nodeType: 3, textContent: String(t) }),
+    getElementById: () => null,
+    head: makeNode('head'),
+    body: makeNode('body'),
+    baseURI: 'http://127.0.0.1:1/',
+  }
+}
+
 /**
  * 在隔离上下文里执行产物，返回 ModuleLoader 收到的注册。
  * 复刻宿主的两条硬约束：classic script（无 import/export）、id 在实参位。
@@ -39,6 +68,10 @@ function loadBundle() {
     },
     console,
     navigator: { language: 'zh-CN' },
+    // createPanel 要落地就得给齐这两件：没有 document/setTimeout，产物里的「能跑」根本测不到
+    document: makeDocStub(),
+    setTimeout,
+    clearTimeout,
   }
   sandbox.globalThis = sandbox
   vm.createContext(sandbox)
@@ -101,6 +134,18 @@ test('factory 产出的 module 导出 apply 与 inject（inject 含 slots）', (
   assert.deepEqual(Array.from(module.inject), ['slots'])
   assert.equal(module.id, PKG.name)
   assert.equal(typeof module.createPanel, 'function', 'createPanel 保留为对外 helper')
+})
+
+test('产物里的 createPanel 能真跑起来（内联断裂只有执行才暴露）', () => {
+  // 2026-12-06 rc.4 真机事故：`import { api as defaultApi }` 被内联器丢了别名绑定，
+  // 产物里 defaultApi 从未声明 → createPanel 一进来就 ReferenceError → 设置节白板。
+  // src 侧单测跑 ESM、原生认别名，全绿；apply 期测试也不调 createPanel。
+  // 所以这条冒烟必须直接调产物里的 createPanel。
+  const { module } = loadBundle()
+  const panel = module.createPanel({ lang: 'zh', retryDelayMs: 0 })
+  assert.ok(panel && panel.node, 'createPanel 必须返回带 node 的面板')
+  assert.equal(typeof panel.destroy, 'function')
+  assert.ok(panel.node.children.length >= 2, `面板要摆出 tab 栏与内容区，实得 ${panel.node.children.length} 个子节点`)
 })
 
 test('apply 期顶层把面板注册到 plugins.bundle.config，key = 包名（R2 后额外成对注册设置节两槽）', () => {
