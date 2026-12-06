@@ -509,6 +509,10 @@ export function createMarketSection(options = {}) {
     )
   }
 
+  /**
+   * 拉一次目录。**必须回布尔**：调用方（panel）靠它决定「首次进入才拉」这道闸门
+   * 能不能关——本函数自己吞异常从不抛，若只回 undefined 就等于永远算成功。
+   */
   async function load(opts = {}) {
     state.loading = true
     state.error = null
@@ -528,10 +532,12 @@ export function createMarketSection(options = {}) {
       renderDetail()
       // 台账区跟着目录走（卸载后两边必须一致，不单独加刷新钮）
       await loadInstalls()
+      return true
     } catch (error) {
       state.loading = false
       state.error = error.message
       renderList()
+      return false
     }
   }
 

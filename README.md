@@ -4,7 +4,7 @@
 
 DSH 技能管理面板插件：**技能发现 / 遮蔽判定 / 审计 / 拖入安装 / 市场目录**。
 
-> 当前预发版本 `0.9.0-rc.3`：证据层、管理面、预算/审计、禁用语义（`.disabled/` 隔离）、拖入地址安装（link/copy）、统筹 Vault 收编均已落；市场线已可**预览 / 安装 / 检查更新 / 按台账卸载**（两段式 preview→apply，远程安装带进度与取消）。
+> 当前预发版本 `0.9.0-rc.4`：证据层、管理面、预算/审计、禁用语义（`.disabled/` 隔离）、拖入地址安装（link/copy）、统筹 Vault 收编均已落；市场线已可**预览 / 安装 / 检查更新 / 按台账卸载**（两段式 preview→apply，远程安装带进度与取消）。
 
 ## 安装
 
@@ -23,7 +23,8 @@ dsh plugin --profile <name> add dsh-skill-harbor
 | `0.9.0-rc.1` | **市场安装**：安装内核抽取（drop/import/market 同入口）+ `installs.json` 台账（逐文件记账）+ `/market/install-preview`、`/market/install-apply`、`/market/installs` + 面板安装预览卡（自绘两步确认） | 预发 |
 | `0.9.0-rc.2` | **市场更新/卸载/长任务**：`/market/update-check`（只读 ref→sha）+ `/market/uninstall`（按台账逐文件删）+ job 表与 `/market/jobs`、`/market/jobs/cancel` + 面板「已装」区与安装进度 | 预发 |
 | `0.9.0-rc.3` | **界面文案修正**：卸载上膛态改说「确认卸载」（新键 `marketUninstallYes` ×10 语）+ 已装区行首同名去重；无功能面改动 | 预发 |
-| `0.9.0-rc.4+` | 第三方公开目录（可整版跳过）→ `0.9.0` 晋级 | 规划中（逐版 tag/Release/npm publish 见 `docs/plans/skill-harbor-market/version-ladder.md`） |
+| `0.9.0-rc.4` | **面板首屏死锁修复**：市场闸门只在成功后关、总览首屏三次有界重试、`/list` 与 `/market/catalog` 挂 20s 超时；无后端改动 | 预发 |
+| `0.9.0-rc.5+` | 第三方公开目录（可整版跳过）→ `0.9.0` 晋级 | 规划中（逐版 tag/Release/npm publish 见 `docs/plans/skill-harbor-market/version-ladder.md`） |
 
 发布粒度：每个可独立自证的增量一个 rc，**逐版走一遍 tag + GitHub Release + npm publish**（不合并、不事后补号）。完整节点见 `docs/RELEASE-PLAN.md` 与 `docs/RELEASE.md`。
 

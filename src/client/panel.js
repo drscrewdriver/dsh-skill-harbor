@@ -4,7 +4,7 @@
  * 无框架依赖：DSH 的 slots 只要求返回 DOM 节点。用原生 DOM 避免把 React
  * 打进插件包，也避免跨 React 根复用组件的样式事故。
  */
-import { api, dict } from './api.js'
+import { api as defaultApi, dict } from './api.js'
 import { FILE_STATE_LABEL } from './labels.js'
 import { createDropzone } from './dropzone.js'
 import { createMarketSection } from './market.js'
@@ -289,6 +289,9 @@ function el(tag, props = {}, children = []) {
 export function createPanel(options = {}) {
   const lang = options.lang ?? 'zh'
   const t = dict(lang)
+  // 真源仍是模块级 api；开注入点只为让单测能拿假服务端复现启动竞态
+  const api = options.api ?? defaultApi
+  const retryDelayMs = options.retryDelayMs ?? 1_200
 
   injectStyles()
 
@@ -622,28 +625,49 @@ export function createPanel(options = {}) {
     )
   }
 
+  /**
+   * 总览取数。**成功且拿到条目才回 true**（供首屏重试判定）。
+   * 异常只记进 `state.error` 不外抛 —— 否则首屏重试会被外层 catch 提前掉掉。
+   */
+  async function fetchOverview() {
+    try {
+      const [data, disabledInfo] = await Promise.all([
+        api.list(),
+        // 禁用库是独立清单（数组）；取不到不影响列表（降级为空）
+        api.listDisabled().catch(() => ({ disabled: [] })),
+      ])
+      state.skills = data.skills ?? []
+      state.disabled = Array.isArray(disabledInfo?.disabled) ? disabledInfo.disabled : []
+      state.duplicates = data.duplicates ?? []
+      state.totals = data.totals ?? {}
+      state.error = null
+      return state.skills.length > 0
+    } catch (error) {
+      state.error = error?.message ?? String(error)
+      return false
+    }
+  }
+
   async function refresh() {
     state.error = null
     render()
     try {
       if (tab === 'overview') {
-        const [data, disabledInfo] = await Promise.all([
-          api.list(),
-          // 禁用库是独立清单（数组）；取不到不影响列表（降级为空）
-          api.listDisabled().catch(() => ({ disabled: [] })),
-        ])
-        state.skills = data.skills
-        state.disabled = Array.isArray(disabledInfo?.disabled) ? disabledInfo.disabled : []
-        state.duplicates = data.duplicates
-        state.totals = data.totals
+        // 首屏竞态：面板可能 mount 得比宿主路由就绪更早（Electron 下还要等 dsh-app:// 协议
+        // 处理器挂上），那一次 /list 要么挂住要么回空表 —— 真机表现为「没有找到技能」且
+        // 不报错。给三次有界重试：拿到条目就停，确实没条目也只是多等两拍。
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          if (await fetchOverview()) break
+          if (attempt < 2) await new Promise(resolve => setTimeout(resolve, retryDelayMs))
+        }
       } else if (tab === 'audit') {
         state.audit = await api.audit()
       } else if (tab === 'market') {
-        // 市场区自管内部状态；首次进入才拉（缓存命中时后端零网络）
-        if (!marketLoaded) {
-          marketLoaded = true
-          await market.load()
-        }
+        // 市场区自管内部状态；首次进入才拉（缓存命中时后端零网络）。
+        // 闸门只能在**成功之后**关：market.load() 自己吞异常从不抛，把置位写在 await 之前
+        // 等于「试过一次就永不重试」——启动期抢跑失败一次就永久停在「加载中…」、切 tab 也救不回来
+        // （真机 desktop 才暴露，农场格因为都是等宿主就绪后才开面板，从没踩到）。
+        if (!marketLoaded) marketLoaded = await market.load()
       } else {
         state.budget = await api.budget()
       }

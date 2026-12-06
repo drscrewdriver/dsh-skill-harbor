@@ -28,6 +28,7 @@ export function resolveApiUrl(path) {
 async function request(path, options = {}) {
   const url = resolveApiUrl(`${API_PREFIX}${path}`)
   const method = options.method ?? 'GET'
+  const timeoutMs = options.timeoutMs ?? 0
 
   const headers = { ...options.headers }
   if (method !== 'GET' && method !== 'HEAD') {
@@ -36,10 +37,18 @@ async function request(path, options = {}) {
     if (options.body !== undefined) headers['content-type'] = 'application/json'
   }
 
+  // 只给显式点名 timeoutMs 的读取套上限：真机 desktop 出现过首屏请求**永不返回**
+  // （Electron 协议处理器还没就绪时发出的那一枪），界面就永久停在「加载中…」。挂住
+  // 必须能变成明确错误，上层才谈得上重试。安装/预览这类本来就要几十秒的请求不套。
+  const signal = timeoutMs > 0 && typeof AbortSignal?.timeout === 'function'
+    ? AbortSignal.timeout(timeoutMs)
+    : undefined
+
   const response = await fetch(url, {
     method,
     headers,
     credentials: 'same-origin',
+    ...signal === undefined ? {} : { signal },
     ...options.body === undefined ? {} : { body: JSON.stringify(options.body) },
   })
 
@@ -60,7 +69,8 @@ async function request(path, options = {}) {
 }
 
 export const api = {
-  list: () => request('/list'),
+  // 首屏读取套 20s 上限：宁可明确报错并可重试，也不要界面无限等
+  list: () => request('/list', { timeoutMs: 20_000 }),
   read: path => request(`/read?path=${encodeURIComponent(path)}`),
   audit: () => request('/audit'),
   budget: () => request('/budget'),
@@ -87,13 +97,14 @@ export const api = {
   vaultAdoptPreview: body => request('/vault/adopt/preview', { method: 'POST', body: body ?? {} }),
   vaultAdoptApply: body => request('/vault/adopt/apply', { method: 'POST', body }),
   vaultAdoptRollback: runId => request('/vault/adopt/rollback', { method: 'POST', body: { runId } }),
-  // 市场目录（0.9.0-rc.0，只读）：聚合浏览 + 单条目详情
+  // 市场目录（0.9.0-rc.0，只读）：聚合浏览 + 单条目详情。同样套上限，
+  // 因为冷启动那一次可能撞上服务端还没就绪
   marketCatalog: ({ q = '', source = '', refresh = false } = {}) => {
     const parts = []
     if (q !== '') parts.push(`q=${encodeURIComponent(q)}`)
     if (source !== '') parts.push(`source=${encodeURIComponent(source)}`)
     if (refresh) parts.push('refresh=1')
-    return request(`/market/catalog${parts.length > 0 ? `?${parts.join('&')}` : ''}`)
+    return request(`/market/catalog${parts.length > 0 ? `?${parts.join('&')}` : ''}`, { timeoutMs: 20_000 })
   },
   marketItem: (sourceId, name) =>
     request(`/market/item?sourceId=${encodeURIComponent(sourceId)}&name=${encodeURIComponent(name)}`),
