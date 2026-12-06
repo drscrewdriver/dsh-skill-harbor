@@ -82,13 +82,30 @@ export function HarborSettingsSection() {
 
 /**
  * 设置节导航图标（settings.section.icon 槽）。
- * 组件签名照 browser-cdp：props.size（数字，缺省 16），返回内联 SVG 的 span。
+ *
+ * 宿主契约（VERIFIED@0.2.2-rc.5 / 0.2.3-alpha.1）：
+ *   `ui-settings-general/src/client/SettingsRoot.tsx` 里
+ *   `renderSlot('settings.section.icon', { size: 16, active: row.id === active },
+ *            { only: row.id, fallback: navIcon(row.id) })`
+ * —— 注册的 `id` 必须等于 `settings.section` 的 id（本插件 = 包名），否则永不渲染；
+ * 席位 spec 带 `inline: true`，收的是**组件函数**（宿主自己的 spec 用
+ * `function SectionIcon({size, active})` 直接吃 props）。
+ *
+ * ⚠️ style 必须是**对象**：这里跑的是宿主共享模块表里的真 React，
+ * 传字符串 style 在 commit 期行为不可靠（轻则整条丢弃）—— 上一版就是字符串。
  * 图形：罗盘指针（港湾/定向语义），fill 随 currentColor 自适应主题。
  */
 export function HarborSettingsIcon(props) {
   const size = typeof props?.size === 'number' && props.size > 0 ? props.size : 16
+  const active = props?.active === true
   return React.createElement('span', {
-    style: 'display:inline-flex;align-items:center;justify-content:center;line-height:0',
+    style: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      lineHeight: 0,
+      color: active ? 'var(--dshh-accent)' : undefined,
+    },
   }, [
     React.createElement('svg', {
       key: 'svg',

@@ -9,6 +9,7 @@ import { FILE_STATE_LABEL } from './labels.js'
 import { createDropzone } from './dropzone.js'
 import { createMarketSection } from './market.js'
 import { createVaultSection } from './vault.js'
+import { ensureHarborTheme } from './theme.js'
 
 // 分号必须有：下一行以 (function () { 开头，没有分号时 ASI 不会断句，
 // 解析成 'dsh-skill-harbor-style'(function(){...})() —— 直接
@@ -201,92 +202,100 @@ const CSS_ID = 'dsh-skill-harbor-style';
 
 
 function injectStyles() {
+  // 令牌表先落：下面所有 --dshh-* 全靠它解析，缺了它整片回落到 inherit。
+  ensureHarborTheme()
   if (typeof document === 'undefined') return
   if (document.getElementById(CSS_ID) !== null) return
   const style = document.createElement('style')
   style.id = CSS_ID
   style.textContent = `
-    .dshh-root { display: flex; flex-direction: column; gap: 12px; padding: 12px; font-size: 13px; }
-    .dshh-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--dsw-alias-border, #3334); }
-    .dshh-tab { padding: 6px 12px; cursor: pointer; border: none; background: transparent; color: inherit; border-radius: 4px 4px 0 0; }
-    .dshh-tab[data-active="true"] { background: var(--dsw-alias-surface, #ffffff10); font-weight: 600; }
+    /* 颜色一律只写 --dshh-*（theme.js 注入，浅/暗自动翻转）；
+     * 裸 hex 与假令牌名在浅色皮肤上会整片失效 —— 见 theme.js 头注。 */
+    .dshh-root { display: flex; flex-direction: column; gap: 12px; padding: 12px; font-size: 13px; color: var(--dshh-text-1); }
+    .dshh-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--dshh-border); }
+    .dshh-tab { padding: 6px 12px; cursor: pointer; border: none; background: transparent; color: var(--dshh-text-2); border-radius: 4px 4px 0 0; }
+    .dshh-tab:hover { background: var(--dshh-bg-hover); }
+    .dshh-tab[data-active="true"] { background: var(--dshh-bg-card); color: var(--dshh-text-1); font-weight: 600; box-shadow: inset 0 -2px 0 var(--dshh-accent); }
     .dshh-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
     .dshh-spacer { flex: 1; }
     .dshh-table { width: 100%; border-collapse: collapse; }
-    .dshh-table th, .dshh-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--dsw-alias-border, #3333); }
+    .dshh-table th, .dshh-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--dshh-border); }
     .dshh-state { padding: 1px 6px; border-radius: 3px; font-size: 11px; }
-    .dshh-state[data-state="editable"] { background: #2e7d3233; color: #4caf50; }
-    .dshh-state[data-state="provider-file"] { background: #ed6c0233; color: #ff9800; }
-    .dshh-state[data-state="virtual"] { background: #9e9e9e33; color: #9e9e9e; }
-    .dshh-state[data-state="linked"] { background: #2196f333; color: #2196f3; }
+    .dshh-state[data-state="editable"] { background: var(--dshh-ok-bg); color: var(--dshh-ok); }
+    .dshh-state[data-state="provider-file"] { background: var(--dshh-warn-bg); color: var(--dshh-warn); }
+    .dshh-state[data-state="virtual"] { background: var(--dshh-muted-bg); color: var(--dshh-muted); }
+    .dshh-state[data-state="linked"] { background: var(--dshh-info-bg); color: var(--dshh-info); }
     .dshh-shadowed { opacity: 0.55; }
-    .dshh-shadow-tag { font-size: 11px; color: #ff9800; }
-    .dshh-btn { padding: 3px 8px; border-radius: 3px; border: 1px solid var(--dsw-alias-border, #3336); background: transparent; color: inherit; cursor: pointer; }
+    .dshh-shadow-tag { font-size: 11px; color: var(--dshh-warn); }
+    .dshh-btn { padding: 3px 8px; border-radius: 3px; border: 1px solid var(--dshh-border); background: var(--dshh-bg-card); color: inherit; cursor: pointer; }
+    .dshh-btn:hover:not(:disabled) { background: var(--dshh-bg-hover); }
     .dshh-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-    .dshh-empty { padding: 24px; text-align: center; opacity: 0.6; }
+    .dshh-empty { padding: 24px; text-align: center; color: var(--dshh-text-3); }
     .dshh-verdict { padding: 1px 6px; border-radius: 3px; font-size: 11px; }
-    .dshh-verdict[data-v="ok"] { background: #2e7d3233; color: #4caf50; }
-    .dshh-verdict[data-v="warn"] { background: #ed6c0233; color: #ff9800; }
-    .dshh-verdict[data-v="fail"] { background: #c6282833; color: #f44336; }
-    .dshh-verdict[data-v="skipped"] { background: #9e9e9e33; color: #9e9e9e; }
-    .dshh-dup-panel { border: 1px solid var(--dsw-alias-border, #3334); border-radius: 6px; padding: 10px; margin-bottom: 12px; }
-    .dshh-dup-heading { font-weight: 600; margin-bottom: 8px; }
+    .dshh-verdict[data-v="ok"] { background: var(--dshh-ok-bg); color: var(--dshh-ok); }
+    .dshh-verdict[data-v="warn"] { background: var(--dshh-warn-bg); color: var(--dshh-warn); }
+    .dshh-verdict[data-v="fail"] { background: var(--dshh-danger-bg); color: var(--dshh-danger); }
+    .dshh-verdict[data-v="skipped"] { background: var(--dshh-muted-bg); color: var(--dshh-muted); }
+    /* 卡片衬底：浅主题下这是真白卡 + lv1 投影（原先 transparent 等于没有）。 */
+    .dshh-dup-panel { border: 1px solid var(--dshh-border); background: var(--dshh-bg-card); box-shadow: var(--dshh-shadow-card); border-radius: 8px; padding: 10px; margin-bottom: 12px; }
+    .dshh-dup-heading { font-weight: 600; margin-bottom: 8px; color: var(--dshh-text-1); }
     .dshh-dup-group { margin-bottom: 10px; }
     .dshh-dup-group:last-child { margin-bottom: 0; }
-    .dshh-dup-title { font-size: 12px; opacity: 0.75; margin-bottom: 4px; }
+    .dshh-dup-title { font-size: 12px; color: var(--dshh-text-3); margin-bottom: 4px; }
     .dshh-dup-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 12px; }
-    .dshh-dup-meta { opacity: 0.6; }
-    .dshh-dup-winner { color: #4caf50; font-weight: 600; }
+    .dshh-dup-meta { color: var(--dshh-text-3); }
+    .dshh-dup-winner { color: var(--dshh-ok); font-weight: 600; }
     /* [hidden] 必须能真的藏起来：下面 .dshh-drop-row 等规则带作者样式的 display:flex，
      * 优先级高于 UA 的 [hidden]{display:none} —— 不补这条 !important，拖入区的
      * 「目标根/方式/应用/取消」会在还没预览时就摆在桌上（真机 desktop 看到的空下拉）。 */
     .dshh-root [hidden] { display: none !important; }
-    .dshh-drop { border: 1px dashed var(--dsw-alias-border, #3336); border-radius: 6px; padding: 10px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
-    .dshh-drop-title { font-weight: 600; }
-    .dshh-drop-area { padding: 16px; text-align: center; border-radius: 6px; background: var(--dsw-alias-surface, #ffffff08); cursor: pointer; opacity: 0.8; }
-    .dshh-drop-area:hover, .dshh-drop-hot { opacity: 1; outline: 2px solid #2196f3; }
+    .dshh-drop { border: 1px dashed var(--dshh-border-strong); background: var(--dshh-bg-card); box-shadow: var(--dshh-shadow-card); border-radius: 8px; padding: 10px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .dshh-drop-title { font-weight: 600; color: var(--dshh-text-1); }
+    .dshh-drop-area { padding: 16px; text-align: center; border-radius: 6px; background: var(--dshh-bg-inset); color: var(--dshh-text-2); cursor: pointer; }
+    .dshh-drop-area:hover, .dshh-drop-hot { outline: 2px solid var(--dshh-accent); color: var(--dshh-text-1); }
     .dshh-drop-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .dshh-drop-input { flex: 1; min-width: 160px; padding: 4px 8px; border-radius: 4px; border: 1px solid var(--dsw-alias-border, #3336); background: transparent; color: inherit; }
-    .dshh-drop-card { border: 1px solid var(--dsw-alias-border, #3334); border-radius: 6px; padding: 8px; font-size: 12px; }
+    .dshh-drop-input { flex: 1; min-width: 160px; padding: 4px 8px; border-radius: 4px; border: 1px solid var(--dshh-border); background: var(--dshh-bg-card); color: var(--dshh-text-1); }
+    .dshh-drop-card { border: 1px solid var(--dshh-border); background: var(--dshh-bg-inset); border-radius: 6px; padding: 8px; font-size: 12px; }
     .dshh-drop-skill { padding: 2px 0; }
-    .dshh-drop-findings, .dshh-drop-note { opacity: 0.7; }
-    .dshh-drop-warns { margin: 4px 0; padding-left: 18px; color: #ff9800; }
-    .dshh-drop-msg { min-height: 16px; font-size: 12px; opacity: 0.85; }
-    .dshh-btn-primary { border-color: #2196f3; color: #2196f3; }
+    .dshh-drop-findings, .dshh-drop-note { color: var(--dshh-text-3); }
+    .dshh-drop-warns { margin: 4px 0; padding-left: 18px; color: var(--dshh-warn); }
+    .dshh-drop-msg { min-height: 16px; font-size: 12px; color: var(--dshh-text-2); }
+    .dshh-btn-primary { border-color: var(--dshh-accent); color: var(--dshh-accent); font-weight: 600; }
+    .dshh-btn-primary:hover:not(:disabled) { background: var(--dshh-accent); color: #fff; }
     .dshh-market { display: flex; flex-direction: column; gap: 10px; }
-    .dshh-market .dshh-input, .dshh-market .dshh-select { padding: 4px 8px; border-radius: 4px; border: 1px solid var(--dsw-alias-border, #3336); background: var(--dsw-alias-surface, transparent); color: inherit; }
-    .dshh-market-status { font-size: 11px; opacity: 0.7; }
+    .dshh-market .dshh-input, .dshh-market .dshh-select { padding: 4px 8px; border-radius: 4px; border: 1px solid var(--dshh-border); background: var(--dshh-bg-card); color: var(--dshh-text-1); }
+    .dshh-market-status { font-size: 11px; color: var(--dshh-text-3); }
     .dshh-market-list { display: flex; flex-direction: column; gap: 6px; }
-    .dshh-market-row { border: 1px solid var(--dsw-alias-border, #3334); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+    .dshh-market-row { border: 1px solid var(--dshh-border); background: var(--dshh-bg-card); box-shadow: var(--dshh-shadow-card); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
     .dshh-market-name { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
     .dshh-market-badges { display: flex; gap: 4px; flex-wrap: wrap; }
-    .dshh-market-desc { font-size: 12px; opacity: 0.8; }
-    .dshh-market-detail { border: 1px solid var(--dsw-alias-border, #3334); border-radius: 6px; padding: 8px; }
+    .dshh-market-desc { font-size: 12px; color: var(--dshh-text-2); }
+    .dshh-market-detail { border: 1px solid var(--dshh-border); background: var(--dshh-bg-inset); border-radius: 6px; padding: 8px; }
     .dshh-market-body { max-height: 320px; overflow: auto; white-space: pre-wrap; font-size: 11px; margin: 0; }
-    .dshh-mkt-preview { border: 1px solid var(--dsw-alias-border, #3334); border-left: 3px solid #2196f3; border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+    .dshh-mkt-preview { border: 1px solid var(--dshh-border); border-left: 3px solid var(--dshh-accent); background: var(--dshh-bg-card); box-shadow: var(--dshh-shadow-card); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
     .dshh-mkt-preview-head { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; font-size: 12px; }
-    .dshh-mkt-preview-list { margin: 0; padding-left: 18px; font-size: 11px; opacity: 0.85; }
-    .dshh-mkt-warns { margin: 2px 0; padding-left: 18px; font-size: 11px; color: #ff9800; }
+    .dshh-mkt-preview-list { margin: 0; padding-left: 18px; font-size: 11px; color: var(--dshh-text-2); }
+    .dshh-mkt-warns { margin: 2px 0; padding-left: 18px; font-size: 11px; color: var(--dshh-warn); }
     .dshh-mkt-actions { display: flex; gap: 6px; align-items: center; }
-    .dshh-market-installs { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--dsw-alias-border, #3334); padding-top: 8px; }
-    .dshh-state-unknown { background: var(--dsw-alias-surface, #9e9e9e33); color: var(--dsw-alias-text-secondary, #9e9e9e); }
+    .dshh-market-installs { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--dshh-border); padding-top: 8px; }
+    .dshh-state-unknown { background: var(--dshh-muted-bg); color: var(--dshh-muted); }
     .dshh-vault { display: flex; flex-direction: column; gap: 10px; }
-    .dshh-vault .dshh-select { padding: 4px 8px; border-radius: 4px; border: 1px solid var(--dsw-alias-border, #3336); background: var(--dsw-alias-surface, transparent); color: inherit; }
+    .dshh-vault .dshh-select { padding: 4px 8px; border-radius: 4px; border: 1px solid var(--dshh-border); background: var(--dshh-bg-card); color: var(--dshh-text-1); }
     .dshh-vault-matrix { overflow-x: auto; }
-    .dshh-vault-table th { white-space: nowrap; font-size: 11px; opacity: 0.8; }
+    .dshh-vault-table th { white-space: nowrap; font-size: 11px; color: var(--dshh-text-3); }
     .dshh-vault-col { text-align: center !important; }
     .dshh-vault-table td { vertical-align: top; }
     .dshh-vault-cell { padding: 1px 6px; border-radius: 3px; font-size: 11px; }
-    .dshh-vault-cell[data-state="direct"] { background: #2e7d3233; color: #4caf50; }
-    .dshh-vault-cell[data-state="shadow"] { background: #2196f333; color: #2196f3; }
-    .dshh-vault-cell[data-state="missing"] { background: #9e9e9e33; color: #9e9e9e; }
-    .dshh-vault-cell[data-state="dangling"] { background: #c6282833; color: #f44336; }
-    .dshh-vault-cell[data-state="occupied"] { background: #ed6c0233; color: #ff9800; }
-    .dshh-vault-tag { font-size: 11px; opacity: 0.65; margin-left: 4px; }
-    .dshh-vault-source-label { font-size: 11px; opacity: 0.6; margin-left: 6px; }
-    .dshh-vault-source { display: inline-block; font-size: 11px; margin-left: 3px; padding: 0 5px; border-radius: 999px; border: 1px solid var(--dsw-alias-border, #3336); color: var(--dsw-alias-text-secondary, #8ab4f8); }
-    .dshh-vault-name { font-weight: 600; }
-    .dshh-vault-plan { border: 1px solid var(--dsw-alias-border, #3334); border-left: 3px solid #2196f3; border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+    .dshh-vault-cell[data-state="direct"] { background: var(--dshh-ok-bg); color: var(--dshh-ok); }
+    .dshh-vault-cell[data-state="shadow"] { background: var(--dshh-info-bg); color: var(--dshh-info); }
+    .dshh-vault-cell[data-state="missing"] { background: var(--dshh-muted-bg); color: var(--dshh-muted); }
+    .dshh-vault-cell[data-state="dangling"] { background: var(--dshh-danger-bg); color: var(--dshh-danger); }
+    .dshh-vault-cell[data-state="occupied"] { background: var(--dshh-warn-bg); color: var(--dshh-warn); }
+    .dshh-vault-tag { font-size: 11px; color: var(--dshh-text-3); margin-left: 4px; }
+    .dshh-vault-source-label { font-size: 11px; color: var(--dshh-text-3); margin-left: 6px; }
+    .dshh-vault-source { display: inline-block; font-size: 11px; margin-left: 3px; padding: 0 5px; border-radius: 999px; border: 1px solid var(--dshh-border); background: var(--dshh-bg-inset); color: var(--dshh-text-2); }
+    .dshh-vault-name { font-weight: 600; color: var(--dshh-text-1); }
+    .dshh-vault-plan { border: 1px solid var(--dshh-border); border-left: 3px solid var(--dshh-accent); background: var(--dshh-bg-card); box-shadow: var(--dshh-shadow-card); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
   `
   document.head.appendChild(style)
 }

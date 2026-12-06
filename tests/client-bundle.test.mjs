@@ -172,7 +172,43 @@ test('apply 期顶层把面板注册到 plugins.bundle.config，key = 包名（R
   assert.equal(registered[1].options.order, 240)
   assert.equal(typeof registered[1].options.label, 'function')
   assert.equal(registered[2].options.name, 'settings.section.icon')
-  assert.equal(registered[2].options.id, PKG.name)
+  assert.equal(registered[2].options.id, PKG.name,
+    '宿主 renderSlot 用 `only: row.id` 过滤，图标 id 必须等于节 id，否则永不渲染')
+  assert.equal(typeof registered[2].component, 'function',
+    '图标是收 {size, active} 的组件函数（宿主自己的 spec 就是 SectionIcon(props)）')
+})
+
+test('设置节图标必须返回对象 style + 内联 svg（字符串 style 是真 React 下的隐形丢图）', () => {
+  const { module } = loadBundle()
+  const registered = []
+  const slots = {
+    inject: (name, factory) => factory(),
+    register: (options, component) => { registered.push({ options, component }); return () => {} },
+  }
+  module.apply({ slots })
+  const Icon = registered[2].component
+
+  const node = Icon({ size: 16, active: false })
+  assert.equal(node.type, 'span', '图标要有一层可定位的容器')
+  assert.equal(typeof node.props.style, 'object',
+    `style 必须是对象，得 ${typeof node.props.style} —— 宿主跑的是共享模块表里的真 React，字符串 style 在 commit 期不可靠`)
+  assert.equal(node.props.style.lineHeight, 0)
+  assert.equal(node.props.style.color, undefined, '未选中不抢主题色')
+  // createElement(type, props, [child]) 在桩下 children = [[svg]]，拍平再取
+  const svg = node.children.flat()[0]
+  assert.equal(svg.type, 'svg')
+  assert.equal(svg.props.width, 16)
+  assert.equal(svg.props['aria-hidden'], 'true')
+  assert.equal(svg.props.viewBox, '0 0 24 24')
+  const path = svg.children.flat()[0]
+  assert.equal(path.props.fill, 'currentColor', '随主题自适应，不写死色值')
+
+  // 选中态用令牌，不写死色
+  const on = Icon({ size: 16, active: true })
+  assert.equal(on.props.style.color, 'var(--dshh-accent)')
+  // 缺省尺寸兜底
+  assert.equal(Icon({}).props.style.lineHeight, 0)
+  assert.equal(Icon(undefined).children.flat()[0].props.width, 16)
 })
 
 test('apply 兼容 ctx.get("slots")，且 slots 缺席时安静返回', () => {

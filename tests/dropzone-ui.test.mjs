@@ -163,10 +163,47 @@ test('样式串必须带 [hidden] 兜底规则，否则 flex 作者样式压过 
   })
   await settle()
 
-  const style = doc.head.children[0]
+  // 按 id 取，不按下标：0.9.1 起令牌表先注入，`children[0]` 已经不是面板样式表。
+  const style = doc.head.children.find(el => el.id === 'dsh-skill-harbor-style')
   assert.ok(style, 'injectStyles 应已建 style 节点')
   assert.match(style.textContent, /\[hidden\]\s*\{\s*display:\s*none\s*!important/)
   assert.ok(panel.node, '面板仍要正常产出节点')
+})
+
+test('主题令牌层先注入且成对（body 浅 / body[data-ds-dark-theme] 暗）', async () => {
+  const doc = makeDoc()
+  globalThis.document = doc
+  createPanel({
+    lang: 'zh',
+    api: {
+      list: async () => ({ takenAt: 1, skills: [], duplicates: [], totals: {}, roots: [] }),
+      listDisabled: async () => ({ disabled: [] }),
+    },
+    retryDelayMs: 0,
+  })
+  await settle()
+
+  const theme = doc.head.children.find(el => el.id === 'dsh-skill-harbor-theme')
+  assert.ok(theme, '主题样式表必须先注入（否则 --dshh-* 全部回落到 inherit）')
+  // 必须挂 body 而非 :root：真机实测宿主 --dsw-alias-* 定义在 body 上，
+  // var() 在声明元素处代换，挂 :root 会拿 html 的空值走兜底。
+  assert.match(theme.textContent, /(^|\n)body\s*\{/, '令牌表应挂 body')
+  assert.ok(!/:root\s*\{/.test(theme.textContent), '不得挂 :root（接不上宿主真实令牌）')
+  assert.match(theme.textContent, /body\[data-ds-dark-theme\]\s*\{/)
+  assert.match(theme.textContent, /--dshh-bg-card:/)
+  // 暗色必须声明在浅色之后：特异度 (0,1,1) > (0,1,0)，后置再稳一层
+  assert.ok(
+    theme.textContent.indexOf('body[data-ds-dark-theme]') > theme.textContent.indexOf('body {'),
+    '暗色块必须后置，否则亮色声明可能盖住它',
+  )
+
+  const panelCss = doc.head.children.find(el => el.id === 'dsh-skill-harbor-style').textContent
+  // 假令牌名（宿主里不存在）与深色硬编码色是浅主题糊掉的根因，不许回来
+  for (const bad of ['--dsw-alias-border,', '--dsw-alias-surface', '--dsw-alias-text-secondary',
+    '#2e7d3233', '#4caf50', '#9e9e9e33', '#2196f333', '#ffffff10', '#8ab4f8']) {
+    assert.ok(!panelCss.includes(bad), `面板样式里不得再出现 ${bad}`)
+  }
+  assert.match(panelCss, /\.dshh-vault-plan\s*\{[^}]*--dshh-bg-card/, '卡片必须有真衬底')
 })
 
 test('面板把 /list 的 roots 递给拖入区（首次读盘即填好下拉）', async () => {

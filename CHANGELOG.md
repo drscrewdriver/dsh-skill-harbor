@@ -1,4 +1,29 @@
 # Changelog
+## 0.9.1-rc.0 — 2026-12-06 · **浅色主题衬底 + 设置节导航图标（预发）**
+
+两条都是「装机后肉眼看」出来的，先取证再动的手。
+
+**根因（都与宿主令牌名有关）**
+1. **浅色主题下整片糊**：面板写的是 `var(--dsw-alias-border, #3334)` / `var(--dsw-alias-surface, #ffffff10)` ——
+   这两个令牌名**宿主里根本不存在**（真实名是 `border-l1/l2/l3`、`bg-layer-1/2/3`、`bg-overlay`、`label-*`），
+   于是永远走 fallback，而 fallback 全按深色写：`#ffffff10` 是「白上叠白」，浅色皮肤上卡片衬底直接消失。
+2. **设置节导航图标不出现**：图标早就在 `src/client/mount.js` 写好、`settings.section.icon` 槽也注册成功
+   （真机 `diag.jsonl` 里 `settings-section-icon:registered` 46 次），但组件返回的是
+   **字符串 `style`** —— 跑在宿主共享模块表的**真 React** 上，commit 期行为不可靠。
+
+**加**
+- `src/client/theme.js`：私有令牌层 `--dshh-*`（照 dsh-prime-memory 范式），`:root` 浅 / `body[data-ds-dark-theme]` 暗
+  各一遍，值优先指向**宿主真实令牌**、fallback 才用自带色；注入幂等（固定 id）。
+- 面板 CSS 全量换到 `--dshh-*`，**卡片补真衬底**（`bg-card` + `--dsw-shadow-lv1`），五态色改 `--dshh-ok/warn/danger/info/muted`（文字色按浅底 AA 复选）。
+- 图标 `style` 改对象，并响应 `active`（选中态走 `--dshh-accent`）。
+
+**测试**：386 → **388 全绿**（+1 主题令牌层成对注入、+1 图标返回形状）。三条改动逐条掐掉做反证全咬住
+（`.tempscript/redgreen-theme-icon.py`）—— 顺带抓到红绿脚本自己的缺陷：断在半途时没 finally 恢复，
+把被掐的源码留在盘上（`mount.js` 卡成字符串 style + 孤儿 `},`，产物非法）；已补 try/finally。
+
+**顺带纠正的门禁认知**：单个 `git tag push` **会**触发 release run（v0.9.0 实证）；
+先前 rc.4..rc.8 五个 tag **一批推**才没触发。判发布成败看 run 的步骤结论与 `+ <pkg>@<ver>` 日志。
+
 ## 0.9.0 — 2026-12-06 · **市场线收口 + 统筹入口（正式）**
 
 本线从 `0.9.0-rc.0` 起九个版本，逐版证据见下方各 rc 段与 `docs/plans/skill-harbor-market/version-ladder.md`。
