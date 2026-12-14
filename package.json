@@ -61,7 +61,8 @@
     "cordis.patch.yml",
     "dsh.plugin.json",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "bdd"
   ],
   "scripts": {
     "build": "node scripts/build.mjs && node scripts/build-client.mjs",
@@ -69,8 +70,11 @@
     "prepack": "npm run build",
     "prepublishOnly": "npm run build",
     "check-release": "node scripts/check-release.mjs",
-    "test": "node --test \"tests/**/*.test.mjs\"",
+    "test": "node --test \"tests/**/*.test.mjs\" && node scripts/check-bdd-anchors.mjs",
     "check:version": "node scripts/star-version.mjs --check",
-    "prebuild": "node scripts/star-version.mjs"
+    "prebuild": "node scripts/star-version.mjs",
+    "bdd:gen": "node scripts/gen-bdd-shadow.mjs --write",
+    "bdd:check": "node scripts/gen-bdd-shadow.mjs --check",
+    "test:shadow": "node scripts/test-shadow.mjs --check"
   }
 }
