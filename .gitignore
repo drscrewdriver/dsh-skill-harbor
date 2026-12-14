@@ -4,3 +4,4 @@ node_modules/
 .tempscript/
 dist/
 .tmp-*.log
+.local/
