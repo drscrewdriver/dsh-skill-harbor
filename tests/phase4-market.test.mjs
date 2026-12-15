@@ -20,7 +20,6 @@ import {
   fetchArchive,
   parseCommitResponse,
   sourceFromResolve,
-  ALLOWED_HOSTS,
 } from '../src/market/fetch.js'
 import { readSources, writeSources, saveSource, sourcesFile } from '../src/market/store.js'
 

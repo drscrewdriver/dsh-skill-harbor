@@ -84,11 +84,6 @@ test('isWritable: 只有 editable 且带 path 才可写', () => {
 })
 
 test('遮蔽：同名三文件 rank 100/300/600 → 只有 100 无 shadowedBy', () => {
-  const input = [
-    { name: 'dup', source: 'project-dsh' },
-    { name: 'custom', source: 'bundled' },
-    { name: 'shadowed-custom', source: 'custom' },
-  ]
   const observations = [
     { name: 'dup', source: 'custom', rank: 300 },
     { name: 'dup', source: 'project-dsh', rank: 100 },

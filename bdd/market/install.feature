@@ -4,7 +4,7 @@
 # @bdd-anchor: skillsFromDirectory
 # @bdd-anchor: decidePlacement
 # @bdd-anchor: installSkill
-# @bdd-hash: eabbcedf3a45
+# @bdd-hash: 15d737002f13
 
 Feature: market/install
   作为本仓维护者
