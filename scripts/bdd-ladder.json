@@ -866,7 +866,6 @@
     }
   ],
   "versionMentions": [
-    "CHANGELOG.md",
-    "README.md"
+    "CHANGELOG.md"
   ]
 }
