@@ -801,7 +801,7 @@
       "type": "B",
       "published": {
         "rc": true,
-        "release": true
+        "release": false
       }
     },
     {
