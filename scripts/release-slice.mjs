@@ -200,6 +200,13 @@ function setVersion(next) {
     const touched = [];
     for (const rel of manifest.versionMentions ?? []) {
       if (rel === 'scripts/bdd-ladder.json') die('versionMentions must not include the ladder manifest');
+      // 变更记录是历史，不是印章：CHANGELOG 里的版本字面量是每次发版留下的标题
+      // （含 -rc.x 段），整文件重写会把旧标题一起改掉 —— 0.9.59-rc.1 就是这样把
+      // 「## 0.9.58」改成了「## 0.9.59-rc.1」。新标题由 changelogLine() 精确插入。
+      if (rel === (manifest.changelogFile ?? 'CHANGELOG.md')) {
+        console.log(`version mentions: ${rel} keeps its history; changelogLine() adds the new heading`);
+        continue;
+      }
       const file = join(ROOT, rel);
       if (!existsSync(file)) die(`version mention file missing: ${rel}`);
       const text = readFileSync(file, 'utf8');
