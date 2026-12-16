@@ -5,8 +5,8 @@
   "package": "dsh-skill-harbor",
   "baseVersion": "0.9.1",
   "from": "0.9.2",
-  "to": "0.9.71",
-  "totalSlices": 70,
+  "to": "0.9.72",
+  "totalSlices": 71,
   "versionFiles": [
     "package.json",
     "dsh.plugin.json",
@@ -862,6 +862,18 @@
       "published": {
         "rc": true,
         "release": true
+      }
+    },
+    {
+      "index": 71,
+      "src": "src/client/chips.js",
+      "mirror": "bdd/client/chips.feature",
+      "version": "0.9.72",
+      "rcVersion": "0.9.72-rc.1",
+      "type": "B",
+      "published": {
+        "rc": false,
+        "release": false
       }
     }
   ],
