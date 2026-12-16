@@ -1,3 +1,7 @@
+## 0.9.76 — 2026-12-16
+
+- B 切片：BDD 镜像 `bdd/client/keyboard.feature` 对应 `src/client/keyboard.js`；本版无额外内容提交。
+
 ## 0.9.76-rc.1 — 2026-12-16
 
 - 预发布：BDD 镜像 `bdd/client/keyboard.feature` 与本切片同 commit；正式版为同构建双发。
