@@ -5,8 +5,8 @@
   "package": "dsh-skill-harbor",
   "baseVersion": "0.9.1",
   "from": "0.9.2",
-  "to": "0.9.68",
-  "totalSlices": 67,
+  "to": "0.9.69",
+  "totalSlices": 68,
   "versionFiles": [
     "package.json",
     "dsh.plugin.json",
@@ -826,6 +826,18 @@
       "published": {
         "rc": true,
         "release": true
+      }
+    },
+    {
+      "index": 68,
+      "src": "src/client/settings-view.js",
+      "mirror": "bdd/client/settings-view.feature",
+      "version": "0.9.69",
+      "rcVersion": "0.9.69-rc.1",
+      "type": "B",
+      "published": {
+        "rc": false,
+        "release": false
       }
     }
   ],

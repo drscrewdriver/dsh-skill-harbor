@@ -1,6 +1,11 @@
 # Changelog
-## 0.9.68-rc.1 — 2026-12-16
+## 0.9.69-rc.1 — 2026-12-17
 
+- 预发布：BDD 镜像 `bdd/client/settings-view.feature` 与本切片同 commit；正式版为同构建双发。
+
+## 0.9.69 — 2026-12-17
+
+- B 切片：`src/client/settings-view.js`（页内设置模型）——默认值与 `src/config.js` 同源、字段判值 fail-closed（越界夹取、看不懂回默认、缺席不当 `0`）、`diffPatch` 无变化即 `null`（写仍只有宿主设置卡一个写者）、入口显隐是 `/diag` 账本读数（没账本就 `unknown`，不画成已注册）。
 - 预发布：BDD 镜像 `bdd/client/vault-view.feature` 与本切片同 commit；正式版为同构建双发。
 
 ## 0.9.68 — 2026-12-17
