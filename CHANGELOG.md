@@ -800,3 +800,231 @@ classic script 执行 → 整批合并脚本 SyntaxError 并回退成上百次�
   并把主仓库 `package.json` 污染成 `0.4.0-rc.4`。
 - npm 的 staged publishing 会延迟数分钟才在 registry 可见，脚本报「成功」后仍需
   用一次性拉取全量版本列表的方式核对，不能只看 200/404 单版本探测。
+
+## 0.9.2 (2026-12-15)
+
+- 补记：`src/audit/normalize.js` 的切片段（BDD 镜像 `bdd/audit/normalize.feature`）；发版提交 `chore(release): 0.9.2`，细节见 `git show v0.9.2`。
+
+## 0.9.3 (2026-12-15)
+
+- 补记：`src/audit/rules.js` 的切片段（BDD 镜像 `bdd/audit/rules.feature`）；发版提交 `chore(release): 0.9.3`，细节见 `git show v0.9.3`。
+
+## 0.9.4 (2026-12-15)
+
+- 补记：`src/audit/ruleset.js` 的切片段（BDD 镜像 `bdd/audit/ruleset.feature`）；发版提交 `chore(release): 0.9.4`，细节见 `git show v0.9.4`。
+
+## 0.9.5 (2026-12-15)
+
+- 补记：`src/budget/announcement.js` 的切片段（BDD 镜像 `bdd/budget/announcement.feature`）；发版提交 `chore(release): 0.9.5`，细节见 `git show v0.9.5`。
+
+## 0.9.6 (2026-12-15)
+
+- 补记：`src/client.js` 的切片段（BDD 镜像 `bdd/client.feature`）；发版提交 `chore(release): 0.9.6`，细节见 `git show v0.9.6`。
+
+## 0.9.7 (2026-12-15)
+
+- 补记：`src/client/api.js` 的切片段（BDD 镜像 `bdd/client/api.feature`）；发版提交 `chore(release): 0.9.7`，细节见 `git show v0.9.7`。
+
+## 0.9.8 (2026-12-15)
+
+- 补记：`src/client/diag.js` 的切片段（BDD 镜像 `bdd/client/diag.feature`）；发版提交 `chore(release): 0.9.8`，细节见 `git show v0.9.8`。
+
+## 0.9.9 (2026-12-15)
+
+- 补记：`src/client/dropzone.js` 的切片段（BDD 镜像 `bdd/client/dropzone.feature`）；发版提交 `chore(release): 0.9.9`，细节见 `git show v0.9.9`。
+
+## 0.9.10 (2026-12-15)
+
+- 补记：`src/client/labels.js` 的切片段（BDD 镜像 `bdd/client/labels.feature`）；发版提交 `chore(release): 0.9.10`，细节见 `git show v0.9.10`。
+
+## 0.9.11 (2026-12-15)
+
+- 补记：`src/client/lang.js` 的切片段（BDD 镜像 `bdd/client/lang.feature`）；发版提交 `chore(release): 0.9.11`，细节见 `git show v0.9.11`。
+
+## 0.9.12 (2026-12-15)
+
+- 补记：`src/client/locales.js` 的切片段（BDD 镜像 `bdd/client/locales.feature`）；发版提交 `chore(release): 0.9.12`，细节见 `git show v0.9.12`。
+
+## 0.9.13 (2026-12-15)
+
+- 补记：`src/client/market.js` 的切片段（BDD 镜像 `bdd/client/market.feature`）；发版提交 `chore(release): 0.9.13`，细节见 `git show v0.9.13`。
+
+## 0.9.14 (2026-12-15)
+
+- 补记：`src/client/mount.js` 的切片段（BDD 镜像 `bdd/client/mount.feature`）；发版提交 `chore(release): 0.9.14`，细节见 `git show v0.9.14`。
+
+## 0.9.15 (2026-12-15)
+
+- 补记：`src/client/panel.js` 的切片段（BDD 镜像 `bdd/client/panel.feature`）；发版提交 `chore(release): 0.9.15`，细节见 `git show v0.9.15`。
+
+## 0.9.16 (2026-12-15)
+
+- 补记：`src/client/react.js` 的切片段（BDD 镜像 `bdd/client/react.feature`）；发版提交 `chore(release): 0.9.16`，细节见 `git show v0.9.16`。
+
+## 0.9.17 (2026-12-15)
+
+- 补记：`src/client/theme.js` 的切片段（BDD 镜像 `bdd/client/theme.feature`）；发版提交 `chore(release): 0.9.17`，细节见 `git show v0.9.17`。
+
+## 0.9.18 (2026-12-15)
+
+- 补记：`src/client/vault.js` 的切片段（BDD 镜像 `bdd/client/vault.feature`）；发版提交 `chore(release): 0.9.18`，细节见 `git show v0.9.18`。
+
+## 0.9.19 (2026-12-15)
+
+- 补记：`src/collect/agents.js` 的切片段（BDD 镜像 `bdd/collect/agents.feature`）；发版提交 `chore(release): 0.9.19`，细节见 `git show v0.9.19`。
+
+## 0.9.20 (2026-12-15)
+
+- 补记：`src/collect/disable-link.js` 的切片段（BDD 镜像 `bdd/collect/disable-link.feature`）；发版提交 `chore(release): 0.9.20`，细节见 `git show v0.9.20`。
+
+## 0.9.21 (2026-12-15)
+
+- 补记：`src/collect/frontmatter.js` 的切片段（BDD 镜像 `bdd/collect/frontmatter.feature`）；发版提交 `chore(release): 0.9.21`，细节见 `git show v0.9.21`。
+
+## 0.9.22 (2026-12-15)
+
+- 补记：`src/collect/link-create.js` 的切片段（BDD 镜像 `bdd/collect/link-create.feature`）；发版提交 `chore(release): 0.9.22`，细节见 `git show v0.9.22`。
+
+## 0.9.23 (2026-12-15)
+
+- 补记：`src/collect/local-dir.js` 的切片段（BDD 镜像 `bdd/collect/local-dir.feature`）；发版提交 `chore(release): 0.9.23`，细节见 `git show v0.9.23`。
+
+## 0.9.24 (2026-12-15)
+
+- 补记：`src/collect/observe.js` 的切片段（BDD 镜像 `bdd/collect/observe.feature`）；发版提交 `chore(release): 0.9.24`，细节见 `git show v0.9.24`。
+
+## 0.9.25 (2026-12-15)
+
+- 补记：`src/collect/quarantine.js` 的切片段（BDD 镜像 `bdd/collect/quarantine.feature`）；发版提交 `chore(release): 0.9.25`，细节见 `git show v0.9.25`。
+
+## 0.9.26 (2026-12-15)
+
+- 补记：`src/collect/ranks.js` 的切片段（BDD 镜像 `bdd/collect/ranks.feature`）；发版提交 `chore(release): 0.9.26`，细节见 `git show v0.9.26`。
+
+## 0.9.27 (2026-12-15)
+
+- 补记：`src/collect/roots.js` 的切片段（BDD 镜像 `bdd/collect/roots.feature`）；发版提交 `chore(release): 0.9.27`，细节见 `git show v0.9.27`。
+
+## 0.9.28 (2026-12-15)
+
+- 补记：`src/collect/shadow-matrix.js` 的切片段（BDD 镜像 `bdd/collect/shadow-matrix.feature`）；发版提交 `chore(release): 0.9.28`，细节见 `git show v0.9.28`。
+
+## 0.9.29 (2026-12-15)
+
+- 补记：`src/collect/shadow.js` 的切片段（BDD 镜像 `bdd/collect/shadow.feature`）；发版提交 `chore(release): 0.9.29`，细节见 `git show v0.9.29`。
+
+## 0.9.30 (2026-12-15)
+
+- 补记：`src/collect/unlink.js` 的切片段（BDD 镜像 `bdd/collect/unlink.feature`）；发版提交 `chore(release): 0.9.30`，细节见 `git show v0.9.30`。
+
+## 0.9.31 (2026-12-15)
+
+- 补记：`src/collect/watcher.js` 的切片段（BDD 镜像 `bdd/collect/watcher.feature`）；发版提交 `chore(release): 0.9.31`，细节见 `git show v0.9.31`。
+
+## 0.9.32 (2026-12-15)
+
+- 补记：`src/config.js` 的切片段（BDD 镜像 `bdd/config.feature`）；发版提交 `chore(release): 0.9.32`，细节见 `git show v0.9.32`。
+
+## 0.9.33 (2026-12-15)
+
+- 补记：`src/index.js` 的切片段（BDD 镜像 `bdd/index.feature`）；发版提交 `chore(release): 0.9.33`，细节见 `git show v0.9.33`。
+
+## 0.9.34 (2026-12-15)
+
+- 补记：`src/market/adapter.js` 的切片段（BDD 镜像 `bdd/market/adapter.feature`）；发版提交 `chore(release): 0.9.34`，细节见 `git show v0.9.34`。
+
+## 0.9.35 (2026-12-15)
+
+- 补记：`src/market/catalog-cache.js` 的切片段（BDD 镜像 `bdd/market/catalog-cache.feature`）；发版提交 `chore(release): 0.9.35`，细节见 `git show v0.9.35`。
+
+## 0.9.36 (2026-12-15)
+
+- 补记：`src/market/catalog.js` 的切片段（BDD 镜像 `bdd/market/catalog.feature`）；发版提交 `chore(release): 0.9.36`，细节见 `git show v0.9.36`。
+
+## 0.9.37 (2026-12-15)
+
+- 补记：`src/market/defaults.js` 的切片段（BDD 镜像 `bdd/market/defaults.feature`）；发版提交 `chore(release): 0.9.37`，细节见 `git show v0.9.37`。
+
+## 0.9.38 (2026-12-15)
+
+- 补记：`src/market/fetch.js` 的切片段（BDD 镜像 `bdd/market/fetch.feature`）；发版提交 `chore(release): 0.9.38`，细节见 `git show v0.9.38`。
+
+## 0.9.39 (2026-12-15)
+
+- 补记：`src/market/install.js` 的切片段（BDD 镜像 `bdd/market/install.feature`）；发版提交 `chore(release): 0.9.39`，细节见 `git show v0.9.39`。
+
+## 0.9.40 (2026-12-15)
+
+- 补记：`src/market/installs.js` 的切片段（BDD 镜像 `bdd/market/installs.feature`）；发版提交 `chore(release): 0.9.40`，细节见 `git show v0.9.40`。
+
+## 0.9.41 (2026-12-15)
+
+- 补记：`src/market/jobs.js` 的切片段（BDD 镜像 `bdd/market/jobs.feature`）；发版提交 `chore(release): 0.9.41`，细节见 `git show v0.9.41`。
+
+## 0.9.42 (2026-12-15)
+
+- 补记：`src/market/preview-skill-install.js` 的切片段（BDD 镜像 `bdd/market/preview-skill-install.feature`）；发版提交 `chore(release): 0.9.42`，细节见 `git show v0.9.42`。
+
+## 0.9.43 (2026-12-15)
+
+- 补记：`src/market/source.js` 的切片段（BDD 镜像 `bdd/market/source.feature`）；发版提交 `chore(release): 0.9.43`，细节见 `git show v0.9.43`。
+
+## 0.9.44 (2026-12-15)
+
+- 补记：`src/market/store.js` 的切片段（BDD 镜像 `bdd/market/store.feature`）；发版提交 `chore(release): 0.9.44`，细节见 `git show v0.9.44`。
+
+## 0.9.45 (2026-12-15)
+
+- 补记：`src/market/zip.js` 的切片段（BDD 镜像 `bdd/market/zip.feature`）；发版提交 `chore(release): 0.9.45`，细节见 `git show v0.9.45`。
+
+## 0.9.46 (2026-12-15)
+
+- 补记：`src/provider/candidates.js` 的切片段（BDD 镜像 `bdd/provider/candidates.feature`）；发版提交 `chore(release): 0.9.46`，细节见 `git show v0.9.46`。
+
+## 0.9.47 (2026-12-15)
+
+- 补记：`src/provider/lifecycle.js` 的切片段（BDD 镜像 `bdd/provider/lifecycle.feature`）；发版提交 `chore(release): 0.9.47`，细节见 `git show v0.9.47`。
+
+## 0.9.48 (2026-12-15)
+
+- 补记：`src/routes/diag.js` 的切片段（BDD 镜像 `bdd/routes/diag.feature`）；发版提交 `chore(release): 0.9.48`，细节见 `git show v0.9.48`。
+
+## 0.9.49 (2026-12-15)
+
+- 补记：`src/routes/drop.js` 的切片段（BDD 镜像 `bdd/routes/drop.feature`）；发版提交 `chore(release): 0.9.49`，细节见 `git show v0.9.49`。
+
+## 0.9.50 (2026-12-15)
+
+- 补记：`src/routes/guard.js` 的切片段（BDD 镜像 `bdd/routes/guard.feature`）；发版提交 `chore(release): 0.9.50`，细节见 `git show v0.9.50`。
+
+## 0.9.51 (2026-12-15)
+
+- 补记：`src/routes/index.js` 的切片段（BDD 镜像 `bdd/routes/index.feature`）；发版提交 `chore(release): 0.9.51`，细节见 `git show v0.9.51`。
+
+## 0.9.52 (2026-12-15)
+
+- 补记：`src/routes/market.js` 的切片段（BDD 镜像 `bdd/routes/market.feature`）；发版提交 `chore(release): 0.9.52`，细节见 `git show v0.9.52`。
+
+## 0.9.53 (2026-12-15)
+
+- 补记：`src/routes/safe-path.js` 的切片段（BDD 镜像 `bdd/routes/safe-path.feature`）；发版提交 `chore(release): 0.9.53`，细节见 `git show v0.9.53`。
+
+## 0.9.54 (2026-12-15)
+
+- 补记：`src/routes/store.js` 的切片段（BDD 镜像 `bdd/routes/store.feature`）；发版提交 `chore(release): 0.9.54`，细节见 `git show v0.9.54`。
+
+## 0.9.55 (2026-12-15)
+
+- 补记：`src/routes/vault.js` 的切片段（BDD 镜像 `bdd/routes/vault.feature`）；发版提交 `chore(release): 0.9.55`，细节见 `git show v0.9.55`。
+
+## 0.9.56 (2026-12-15)
+
+- 补记：`src/settings.js` 的切片段（BDD 镜像 `bdd/settings.feature`）；发版提交 `chore(release): 0.9.56`，细节见 `git show v0.9.56`。
+
+## 0.9.57 (2026-12-15)
+
+- 补记：`src/vault/migrate.js` 的切片段（BDD 镜像 `bdd/vault/migrate.feature`）；发版提交 `chore(release): 0.9.57`，细节见 `git show v0.9.57`。
+
+## 0.9.58 (2026-12-15)
+
+- 补记：`src/vault/ssot-link.js` 的切片段（BDD 镜像 `bdd/vault/ssot-link.feature`）；发版提交 `chore(release): 0.9.58`，细节见 `git show v0.9.58`。

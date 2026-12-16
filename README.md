@@ -4,7 +4,9 @@
 
 DSH 技能管理面板插件：**技能发现 / 遮蔽判定 / 审计 / 拖入安装 / 市场目录**。
 
-> 当前预发版本见 [CHANGELOG](CHANGELOG.md) 顶部（0.9.0 正式版已发，latest 指针在它身上）：证据层、管理面、预算/审计、禁用语义（`.disabled/` 隔离）、拖入地址安装（link/copy）、统筹 Vault 收编均已落；市场线已可**预览 / 安装 / 检查更新 / 按台账卸载**（两段式 preview→apply，远程安装带进度与取消）。
+语言：[中文](./README.md) · [English](#english-summary)
+
+> 当前 npm latest 为 `0.9.76`（rc 通道 `0.9.76-rc.1`），逐切片记录见 [CHANGELOG](CHANGELOG.md)。证据层、管理面、预算/审计、禁用语义（`.disabled/` 隔离）、拖入地址安装（link/copy）、统筹 Vault 收编均已落；市场线已可**预览 / 安装 / 检查更新 / 按台账卸载**（两段式 preview→apply，远程安装带进度与取消）；面板自 `0.9.71` 起为一整页五页签，`0.9.72`–`0.9.76` 补齐窄屏、引导、提示与键盘导航。
 
 ## 安装
 
@@ -30,7 +32,10 @@ dsh plugin --profile <name> add dsh-skill-harbor
 | `0.9.0-rc.8` | **统筹矩阵来源上屏**：行名后给来源芯片（主库 / 哪个 agent:scope 持有它 + 真实路径 title），共享 direct 不再冒充存放位置，状态行补列数 | 预发 |
 | `0.9.0` | **0.9.0 线收口（正式）**：市场目录/安装/更新卸载 + 首屏可用性修复 + 统筹 tab 与来源芯片；无新代码，纯晋级 | **正式** |
 | `0.9.70-rc.0` | **浅色主题衬底 + 设置节导航图标**：私有令牌层 `--dshh-*`（`:root` 浅 / `body[data-ds-dark-theme]` 暗，值指向宿主真实令牌）+ 卡片真衬底；图标 `style` 改对象并响应 `active` | 预发 |
-| `0.9.70-rc.x` | 0.9.0 之后的余量：设置卡图标与浅色衬底（令牌层对齐宿主真实名）+ 影子开关 / copy 漂移 / 影响对照 / 备份导出（vault Phase 3–4）+ 第三方公开目录（可整版跳过） | 规划 |
+| `0.9.60`–`0.9.65` | **面板六页签成型**：席位安装（`seat.js`，无 panellist 席位退到页脚按钮）/ 页壳（`shell.js`，页签轨 + 加载·错误·空态）/ 图标集（`icons.js`）/ 过滤排序（`search.js`）/ 窗口化列表（`pager.js`）/ 详情抽屉（`detail.js`） | ✅ 已发布 |
+| `0.9.66`–`0.9.69` | **诊断与三类管理视图**：状态条（`status.js`，四值判定 + 过期标记）/ 市场卡（`market-view.js`）/ Vault 矩阵与收编向导（`vault-view.js`）/ 设置模型（`settings-view.js`，默认值与 `src/config.js` 同源） | ✅ 已发布 |
+| `0.9.70`–`0.9.71` | **入口与整页装配**：`locale-seat.js` 绑定宿主 locale（服务缺席不抛）+ `page.js` 把页头、五页签、列表、抽屉、诊断条装成一页 | ✅ 已发布 |
+| `0.9.72`–`0.9.76` | **窄屏与导航补充**：分类胶囊（`chips.js`，计数由当前行集算）/ 窄屏装配（`responsive.js`，容器查询 + `@supports` 回退）/ 提示条（`toast.js`，队列上限 3 + hover/focus 暂停）/ 首屏引导（`guide.js`，跳过记忆）/ 键盘层（`keyboard.js`，搜索快捷键 + Esc 关层） | ✅ 已发布 |
 
 发布粒度：每个可独立自证的增量一个 rc，**逐版走一遍 tag + GitHub Release + npm publish**（不合并、不事后补号）。完整节点见 `docs/RELEASE-PLAN.md` 与 `docs/RELEASE.md`。
 
@@ -56,3 +61,14 @@ DSH 官方没有技能管理界面，且 `packages/bundle/web-app/cordis.patch.y
 ## License
 
 MIT
+---
+
+## English summary
+
+DSH skills-harbor plugin: one page with five tabs (overview / market / installed / vault / settings) plus a scope-aware status bar and a details drawer. It reads the skill roots the host reports, marks shadowed skills, keeps an audit trail, installs dragged URLs as link or copy, and drives the market line through a two-step `preview → apply` flow with per-file bookkeeping, update checks and cancelable long jobs.
+
+- Entry: `src/client.js` mounts the seat; `src/client/seat.js` registers the panel and falls back to the footer button when the host line has no panellist slot.
+- Page: `src/client/page.js` assembles shell, tabs, list, drawer and status bar from the smaller modules shipped in `0.9.60`–`0.9.76`.
+- Copy: ten UI languages live in `src/client/locales.js` (`zh, en, ja, ko, fr, de, it, ru, es, pt`); missing keys fall back to the key itself and never throw.
+- Releases: one source file = one BDD mirror = one version slice; `scripts/bdd-ladder.json` is the only mapping, and `npm test` also checks that ladder against `CHANGELOG.md`.
+
