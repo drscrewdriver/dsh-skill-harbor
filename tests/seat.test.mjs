@@ -1,11 +1,20 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createFakeSlots } from './helpers/fake-slots.mjs'
+import {
+  FOOTER_SEAT,
+  MAIN_SEAT,
+  PANEL_ID,
+  ROW_DEFAULT_ORDER,
+  ROW_SEAT,
+  createSeatShell,
+  installSeat,
+  rowLabel as harborRowLabel,
+  selectPanel,
+  seatKindOf,
+} from '../src/client/seat.js'
 
 const PANEL_SEAT = 'sidebar.panellist'
-const MAIN_SEAT = 'main'
-const FOOTER_SEAT = 'sidebar.footer.action'
-const PANEL_ID = 'dsh-skill-harbor'
 
 function mountSeat(fake, order, label) {
   const disposers = []
@@ -57,4 +66,143 @@ test('an absent seat is never registered into', () => {
   fake.slots.show(MAIN_SEAT)
   assert.deepEqual(fake.slots.specDynamic(MAIN_SEAT), { name: MAIN_SEAT })
   assert.equal(fake.slots.specDynamic(PANEL_SEAT), undefined)
+})
+function fakeLayout(options = {}) {
+  const calls = []
+  return {
+    calls,
+    selectPanel(id) {
+      calls.push(id)
+      if (options.throwOn !== undefined && id === options.throwOn) throw new Error('not a registered main key')
+    },
+  }
+}
+
+function fakeHost() {
+  return {
+    appended: [],
+    cleared: false,
+    append(node) { this.appended.push(node) },
+    replaceChildren() { this.cleared = true },
+  }
+}
+
+test('seatKindOf/selectPanel are honest about what a host line offers', () => {
+  assert.equal(seatKindOf(undefined), 'none')
+  assert.equal(seatKindOf({}), 'none')
+  assert.equal(seatKindOf({ specDynamic: (name) => (name === FOOTER_SEAT ? {} : undefined) }), 'footer')
+  assert.equal(seatKindOf({ specDynamic: (name) => (name === ROW_SEAT ? {} : undefined) }), 'none')
+  assert.equal(selectPanel(undefined, PANEL_ID), false)
+  assert.equal(selectPanel({}, PANEL_ID), false)
+})
+
+test('page shape: registers a main page and the panellist row, nothing on the footer seat', () => {
+  const fake = createFakeSlots([MAIN_SEAT, ROW_SEAT])
+  const seat = installSeat({}, { slots: fake.slots, render: () => 'PAGE' })
+  assert.equal(seat.kind, 'page')
+  const [main] = fake.entriesFor(MAIN_SEAT)
+  const [row] = fake.entriesFor(ROW_SEAT)
+  assert.equal(main.meta.key, PANEL_ID)
+  assert.equal(row.meta.id, PANEL_ID)
+  assert.equal(row.meta.id, main.meta.key)
+  assert.equal(row.meta.order, ROW_DEFAULT_ORDER)
+  assert.equal(typeof row.meta.label, 'function')
+  assert.equal(fake.labelOf(row), harborRowLabel())
+  assert.equal(fake.entriesFor(FOOTER_SEAT).length, 0)
+  assert.equal(main.component(), 'PAGE')
+  seat.dispose()
+  assert.equal(fake.entries.length, 0)
+})
+
+test('footer shape: an old line gets one footer button and cannot open a page', () => {
+  const fake = createFakeSlots([FOOTER_SEAT])
+  const layout = fakeLayout()
+  const seat = installSeat({}, { slots: fake.slots, layout, render: () => 'FOOTER' })
+  assert.equal(seat.kind, 'footer')
+  assert.equal(fake.entriesFor(FOOTER_SEAT).length, 1)
+  assert.equal(fake.entriesFor(MAIN_SEAT).length, 0)
+  assert.equal(seat.open(), false)
+  assert.deepEqual(layout.calls, [])
+  seat.dispose()
+})
+
+test('no seat at all: registers nothing instead of leaking an entry', () => {
+  const fake = createFakeSlots([])
+  const seat = installSeat({}, { slots: fake.slots, render: () => 'X' })
+  assert.equal(seat.kind, 'none')
+  assert.equal(fake.entries.length, 0)
+  assert.equal(seat.open(), false)
+  seat.dispose()
+})
+
+test('open/close address the main key and absorb the host throw', () => {
+  const fake = createFakeSlots([MAIN_SEAT, ROW_SEAT])
+  const layout = fakeLayout()
+  const seat = installSeat({}, { slots: fake.slots, layout, render: () => 'PAGE' })
+  assert.equal(seat.open(), true)
+  seat.close()
+  assert.deepEqual(layout.calls, [PANEL_ID, null])
+  const throwing = fakeLayout({ throwOn: PANEL_ID })
+  const second = installSeat({}, { slots: fake.slots, layout: throwing, render: () => 'PAGE' })
+  assert.equal(second.open(), false, 'a host throw is a refusal, not an exception')
+  second.dispose()
+  seat.dispose()
+})
+
+test('the enabled gate is read inside the mount callback, not at install time', () => {
+  const mounts = []
+  const entries = []
+  const slots = {
+    specDynamic: (name) => (name === MAIN_SEAT || name === ROW_SEAT ? { name } : undefined),
+    inject(name, mount) { mounts.push({ name, mount }); return () => {} },
+    register(meta, component) { entries.push({ meta, component }); return () => {} },
+  }
+  let on = false
+  const seat = installSeat({}, { slots, render: () => 'PAGE', enabled: () => on })
+  for (const entry of mounts) assert.equal(entry.mount(), undefined)
+  assert.equal(entries.length, 0, 'a hidden seat mounts nothing while the switch is off')
+  on = true
+  const main = mounts.find((entry) => entry.name === MAIN_SEAT)
+  main.mount()
+  assert.equal(entries.length, 1, 'a seat re-shown after the switch turned on mounts again')
+  assert.equal(entries[0].meta.key, PANEL_ID)
+  seat.dispose()
+})
+
+test('the shell mounts the panel into the ref container and tears it down again', () => {
+  const effects = []
+  const React = {
+    useRef: (initial) => ({ current: initial }),
+    useEffect: (fn) => { effects.push(fn) },
+    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
+  }
+  const destroyed = []
+  const host = fakeHost()
+  const HarborSeat = createSeatShell(React, {
+    createPanel: () => ({ node: { id: 'panel-node' }, destroy: () => destroyed.push('destroy') }),
+  })
+  const element = HarborSeat()
+  assert.equal(element.type, 'div')
+  assert.equal(element.props.ref.current, null, 'the ref must really be wired to the element')
+  element.props.ref.current = host
+  const cleanup = effects[0]()
+  assert.equal(host.appended.length, 1)
+  assert.equal(host.appended[0].id, 'panel-node')
+  cleanup()
+  assert.deepEqual(destroyed, ['destroy'])
+  assert.equal(host.cleared, true)
+})
+
+test('the shell reports and skips mounting when the ref never landed', () => {
+  const effects = []
+  const React = {
+    useRef: (initial) => ({ current: initial }),
+    useEffect: (fn) => { effects.push(fn) },
+    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
+  }
+  const created = []
+  const HarborSeat = createSeatShell(React, { createPanel: () => { created.push('panel'); return { node: {}, destroy() {} } } })
+  HarborSeat()
+  assert.equal(effects[0](), undefined)
+  assert.equal(created.length, 0, 'no node means no panel: the rc.6 blank-card failure mode')
 })

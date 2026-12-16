@@ -14,10 +14,14 @@ import { React } from './client/react.js'
 import { createPanel } from './client/panel.js'
 import { LOCALES, LOCALE_IDS } from './client/locales.js'
 import { HarborPanel, HarborSettingsSection, HarborSettingsIcon } from './client/mount.js'
+import { createSeatShell, installSeat } from './client/seat.js'
 import { detectLang } from './client/lang.js'
 import { report } from './client/diag.js'
 
 const id = 'dsh-skill-harbor'
+
+/** 席位用的 React 包裹壳：React 只在 react.js 取一次（共享模块表的静态项）。 */
+const HarborSeat = createSeatShell(React)
 
 const inject = ['slots']
 
@@ -111,6 +115,18 @@ function apply(ctx) {
     } catch (error) {
       // 设置节注册失败不能拖垂插件详情页配置区（主面已注册完）
       report('settings-section:register-failed', { hasSlots: true, error: String(error?.message ?? error) })
+    }
+
+    // ---- 0.9.60：侧栏席位（入口首次可见）----
+    // 宿主同时给 `main` + `sidebar.panellist` 才注册整页 + 侧栏行；只有 footer 的老线
+    // 退成单按钮；都没有就什么都不注册（注册进不存在的槽 = 永不渲染的账本记录）。
+    try {
+      const seat = installSeat(ctx, { render: () => React.createElement(HarborSeat) })
+      disposers.push(() => seat.dispose())
+      report('seat:installed', { hasSlots: true, extra: { kind: seat.kind } })
+    } catch (error) {
+      // 席位装不上不能拖累已经注册好的配置区
+      report('seat:failed', { hasSlots: true, error: String(error?.message ?? error) })
     }
 
     return () => {
