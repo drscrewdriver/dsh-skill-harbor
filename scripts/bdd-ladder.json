@@ -5,8 +5,8 @@
   "package": "dsh-skill-harbor",
   "baseVersion": "0.9.1",
   "from": "0.9.2",
-  "to": "0.9.69",
-  "totalSlices": 68,
+  "to": "0.9.70",
+  "totalSlices": 69,
   "versionFiles": [
     "package.json",
     "dsh.plugin.json",
@@ -838,6 +838,18 @@
       "published": {
         "rc": true,
         "release": true
+      }
+    },
+    {
+      "index": 69,
+      "src": "src/client/locale-seat.js",
+      "mirror": "bdd/client/locale-seat.feature",
+      "version": "0.9.70",
+      "rcVersion": "0.9.70-rc.1",
+      "type": "B",
+      "published": {
+        "rc": false,
+        "release": false
       }
     }
   ],

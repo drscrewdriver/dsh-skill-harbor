@@ -1,4 +1,10 @@
-# Changelog
+## 0.9.70-rc.1 — 2026-12-17
+
+- 预发布：BDD 镜像 `bdd/client/locale-seat.feature` 与本切片同 commit；正式版为同构建双发。
+
+## 0.9.70 — 2026-12-17
+
+- B 切片：`src/client/locale-seat.js`（宿主语言席位）——`bindHostLocale(ctx,{dicts,fallbackLang})` soft probe `ctx.get('locale')` / `ctx.locale`（缺席不抛、`source=fallback` 由静态探测顶上）、`normalizeLang` 按基码归一（认不出回 fallback）、订阅宿主变化即时生效、键缺失走 本语言→fallback→键名 三段回退（绝不给空白）。
 ## 0.9.69-rc.1 — 2026-12-17
 
 - 预发布：BDD 镜像 `bdd/client/settings-view.feature` 与本切片同 commit；正式版为同构建双发。
