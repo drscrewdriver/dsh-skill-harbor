@@ -1,4 +1,8 @@
 # Changelog
+## 0.9.67 — 2026-12-17
+
+- B 切片：BDD 镜像 `bdd/client/market-view.feature` 对应 `src/client/market-view.js`（卡片网格/搜索来源筛选/安装进度模型与 DOM 契约，失败保表单）。
+
 ## 0.9.66 — 2026-12-16
 
 - B 切片：BDD 镜像 `bdd/client/status.feature` 对应 `src/client/status.js`；本版无额外内容提交。
