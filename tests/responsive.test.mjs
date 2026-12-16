@@ -5,7 +5,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { BREAKPOINT, RESPONSIVE_ID, RESPONSIVE_STYLE, injectResponsiveStyles, layoutMode, rootClass, tabRailMode } from './responsive.js'
+import { BREAKPOINT, RESPONSIVE_ID, RESPONSIVE_STYLE, injectResponsiveStyles, layoutMode, rootClass, tabRailMode } from '../src/client/responsive.js'
 
 function fakeDoc() {
   const head = { children: [] }
