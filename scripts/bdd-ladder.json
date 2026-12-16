@@ -5,8 +5,8 @@
   "package": "dsh-skill-harbor",
   "baseVersion": "0.9.1",
   "from": "0.9.2",
-  "to": "0.9.60",
-  "totalSlices": 59,
+  "to": "0.9.62",
+  "totalSlices": 61,
   "versionFiles": [
     "package.json",
     "dsh.plugin.json",
@@ -729,6 +729,30 @@
       "type": "B",
       "published": {
         "rc": true,
+        "release": false
+      }
+    },
+    {
+      "index": 60,
+      "src": "src/client/shell.js",
+      "mirror": "bdd/client/shell.feature",
+      "version": "0.9.61",
+      "rcVersion": "0.9.61-rc.1",
+      "type": "B",
+      "published": {
+        "rc": false,
+        "release": false
+      }
+    },
+    {
+      "index": 61,
+      "src": "src/client/icons.js",
+      "mirror": "bdd/client/icons.feature",
+      "version": "0.9.62",
+      "rcVersion": "0.9.62-rc.1",
+      "type": "B",
+      "published": {
+        "rc": false,
         "release": false
       }
     }
