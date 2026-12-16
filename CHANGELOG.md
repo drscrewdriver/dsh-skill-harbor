@@ -1,3 +1,11 @@
+## 0.9.71 (2026-12-17)
+
+**整页装配：页头 + 五页签 + 列表/抽屉/诊断条装成一页。**
+
+- 新增 `src/client/page.js`：`createPage({doc,t,items,sections,…})` 用 `createShell` 出页头与页签轨（切页签只换 body、页签轨节点不重建），`selectSkills` 出过滤排序（页面不自己过滤），`createPager` 出窗口化列表，`createDrawer` 出常驻抽屉（复用同一个覆盖层），`renderStatusBar` 出诊断条（只重画状态区，不动当前页签内容）。
+- 缺席页签显示一句空态而不是空白 body；`destroy()` 收掉抽屉与内容。
+- 测试：`node --test tests/page.test.mjs`（8 例：五页签、切页签不重建壳、缺席页签、过滤排序走 selectSkills、抽屉复用、状态条投影、无 doc 抛错）。
+- BDD 镜像 `bdd/client/page.feature` 与本切片同 commit。
 ## 0.9.70-rc.1 — 2026-12-17
 
 - 预发布：BDD 镜像 `bdd/client/locale-seat.feature` 与本切片同 commit；正式版为同构建双发。
