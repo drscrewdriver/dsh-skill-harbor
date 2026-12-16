@@ -1,4 +1,8 @@
 # Changelog
+## 0.9.64-rc.1 — 2026-12-16
+
+- 预发布：BDD 镜像 `bdd/client/pager.feature` 与本切片同 commit；正式版为同构建双发。
+
 ## 0.9.63 — 2026-12-16
 
 - B 切片：BDD 镜像 `bdd/client/search.feature` 对应 `src/client/search.js`；本版无额外内容提交。
