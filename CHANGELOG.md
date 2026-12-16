@@ -1,3 +1,7 @@
+## 0.9.73-rc.1 — 2026-12-16
+
+- 预发布：BDD 镜像 `bdd/client/responsive.feature` 与本切片同 commit；正式版为同构建双发。
+
 ## 0.9.72-rc.1 — 2026-12-16
 
 - 预发布：BDD 镜像 `bdd/client/chips.feature` 与本切片同 commit；正式版为同构建双发。
