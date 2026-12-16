@@ -1,3 +1,7 @@
+## 0.9.74-rc.1 — 2026-12-16
+
+- 预发布：BDD 镜像 `bdd/client/toast.feature` 与本切片同 commit；正式版为同构建双发。
+
 ## 0.9.73 — 2026-12-16
 
 - B 切片：BDD 镜像 `bdd/client/responsive.feature` 对应 `src/client/responsive.js`；本版无额外内容提交。
