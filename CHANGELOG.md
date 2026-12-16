@@ -1,3 +1,7 @@
+## 0.9.72-rc.1 — 2026-12-16
+
+- 预发布：BDD 镜像 `bdd/client/chips.feature` 与本切片同 commit；正式版为同构建双发。
+
 ## 0.9.72 — 2026-12-17
 
 - B 切片：`src/client/chips.js`（分类胶囊组）——计数由当前行集算出（选中某类后计数不缩水）、`aria-pressed` 跟选中态走、「全部」独立定位在横向滚动区之外（滚到最后一个分类也不会被滚走）、左右键在同一行内首尾相接切换、无分类时整行不渲染（返回 `null` 而不是空壳）、样式串带 `overflow-x:auto` + `scroll-snap-type:x proximity`。
