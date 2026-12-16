@@ -805,19 +805,19 @@
       }
     },
     {
-      "index": 65,
+      "index": 66,
       "src": "src/client/market-view.js",
       "mirror": "bdd/client/market-view.feature",
       "version": "0.9.67",
       "rcVersion": "0.9.67-rc.1",
       "type": "B",
       "published": {
-        "rc": false,
-        "release": false
+        "rc": true,
+        "release": true
       }
     },
     {
-      "index": 66,
+      "index": 67,
       "src": "src/client/vault-view.js",
       "mirror": "bdd/client/vault-view.feature",
       "version": "0.9.68",

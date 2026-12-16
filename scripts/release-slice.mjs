@@ -48,6 +48,27 @@ const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
 const PKG_NAME = pkg.name;
 const REGISTRY = pkg.publishConfig?.registry ?? 'https://registry.npmjs.org';
 
+// The ladder IS the publish order. A duplicate index silently makes
+// `find((s) => !s.published.release)` select the wrong slice — the 0.9.67
+// incident: `index: 65` appeared twice, so the publish marker rewrote the
+// 0.9.66 entry, 0.9.67 kept `published: false`, and the next `--next` tried to
+// re-publish an already published version. Fail LOUD before selecting.
+assertSlicesIntegrity()
+
+function assertSlicesIntegrity() {
+  const seen = new Set()
+  manifest.slices.forEach((s, i) => {
+    if (!Number.isInteger(s.index)) die(`slice #${i + 1} (${s.version}) has no integer index`)
+    if (seen.has(s.index)) die(`duplicate slice index ${s.index} (${s.version})`)
+    seen.add(s.index)
+    if (s.index !== i + 1) die(`slice index ${s.index} (${s.version}) is out of order at position ${i + 1}`)
+    if (s.rcVersion !== `${s.version}-rc.1`) die(`slice ${s.index} rcVersion ${s.rcVersion} does not derive from ${s.version}`)
+  })
+  if (manifest.totalSlices !== manifest.slices.length) {
+    die(`totalSlices ${manifest.totalSlices} does not match ${manifest.slices.length} entries`)
+  }
+}
+
 function die(message) {
   console.error(`\n[release-slice] ABORT: ${message}`);
   process.exit(1);
