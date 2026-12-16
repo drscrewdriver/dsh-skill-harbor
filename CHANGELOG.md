@@ -1,4 +1,8 @@
 # Changelog
+## 0.9.62 — 2026-12-16
+
+- B 切片：BDD 镜像 `bdd/client/icons.feature` 对应 `src/client/icons.js`；本版无额外内容提交。
+
 ## 0.9.62-rc.1 — 2026-12-16
 
 - 预发布：BDD 镜像 `bdd/client/icons.feature` 与本切片同 commit；正式版为同构建双发。
