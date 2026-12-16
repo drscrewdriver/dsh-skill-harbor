@@ -1,4 +1,8 @@
 # Changelog
+## 0.9.68-rc.1 — 2026-12-16
+
+- 预发布：BDD 镜像 `bdd/client/vault-view.feature` 与本切片同 commit；正式版为同构建双发。
+
 ## 0.9.68 — 2026-12-17
 
 - B 切片：BDD 镜像 `bdd/client/vault-view.feature` 对应 `src/client/vault-view.js`（统筹矩阵空态/sticky 首列/未知格子不装成有、收编向导步进夹取）。
