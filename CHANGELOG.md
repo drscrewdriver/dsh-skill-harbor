@@ -1,4 +1,8 @@
 # Changelog
+## 0.9.61-rc.1 — 2026-12-16
+
+- 预发布：BDD 镜像 `bdd/client/shell.feature` 与本切片同 commit；正式版为同构建双发。
+
 ## 0.9.60 — 2026-12-16
 
 - B 切片：BDD 镜像 `bdd/client/seat.feature` 对应 `src/client/seat.js`；本版无额外内容提交。
