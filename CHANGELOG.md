@@ -1,4 +1,8 @@
 # Changelog
+## 0.9.67-rc.1 — 2026-12-16
+
+- 预发布：BDD 镜像 `bdd/client/market-view.feature` 与本切片同 commit；正式版为同构建双发。
+
 ## 0.9.67 — 2026-12-17
 
 - B 切片：BDD 镜像 `bdd/client/market-view.feature` 对应 `src/client/market-view.js`（卡片网格/搜索来源筛选/安装进度模型与 DOM 契约，失败保表单）。
