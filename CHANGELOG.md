@@ -2,6 +2,14 @@
 
 - 预发布：BDD 镜像 `bdd/client/row-icon.feature` 与本切片同 commit；正式版为同构建双发。
 
+## 0.9.80 — 2026-12-17
+
+**视觉设计系统 v2：令牌层落地（独立实现）。**
+
+- `src/client/visual/tokens.js`：`VISUAL`（6 档字阶 / 5 档行高 / 3 档字重 / 9 档间距 / 4 档圆角 / 3 档 elevation / 动效 / 卡片网格）、`tokenCss()` 生成 `--dshh-v2-*` 变量表、`assertNoRawColor()` 拒绝 `var(...)` 兜底之外的裸色。
+- 测试：`tests/visual-tokens.test.mjs`（5 例，回退即红）。
+- B 切片：BDD 镜像 `bdd/client/visual/tokens.feature` 对应 `src/client/visual/tokens.js`。
+
 ## 0.9.79 — 2026-12-17
 
 **侧栏行只放图标：`sidebar.panellist` 不再被塞进整块面板。**
