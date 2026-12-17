@@ -12,6 +12,7 @@
  */
 import { injectSkinStatusStyles, severityTone } from './visual/skin-status.js'
 import { injectMotionStyles } from './visual/motion.js'
+import { injectDarkParityStyles } from './visual/dark-parity.js'
 
 export const STATUS_STYLE_ID = 'dsh-skill-harbor-status'
 
@@ -143,6 +144,7 @@ export function renderStatusBar(doc, tiles) {
   if (doc === undefined || doc === null || typeof doc.createElement !== 'function') return null
   injectSkinStatusStyles(doc)
   injectMotionStyles(doc)
+  injectDarkParityStyles(doc)
   const bar = doc.createElement('div')
   bar.className = STATUS_CLASS.bar
   bar.setAttribute('role', 'status')
