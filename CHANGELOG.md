@@ -14,6 +14,14 @@
 
 - 预发布：BDD 镜像 `bdd/client/row-icon.feature` 与本切片同 commit；正式版为同构建双发。
 
+## 0.9.83 — 2026-12-17
+
+**行列表：40px 行高、整行 hover 与选中左 2px 主色条（独立实现）。**
+
+- `src/client/visual/row.js`：`ROW` 类名组、`ROW_HEIGHT`/`rowHeight()`、`rowClass(selected)` 选中类互斥、`rowCss()`（lead 20px / 主 13-500 / 次 12-tertiary / trailing，hover 只改 background-color）。
+- 测试：`tests/visual-row.test.mjs`（5 例，回退即红）。
+- B 切片：BDD 镜像 `bdd/client/visual/row.feature` 对应 `src/client/visual/row.js`。
+
 ## 0.9.82 — 2026-12-17
 
 **卡片与网格：整卡可点、3→2→1 列与容器查询回退（独立实现）。**
