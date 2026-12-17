@@ -18,6 +18,7 @@ import { createPager } from './pager.js'
 import { DEFAULT_SORT, SORT_KEYS, selectSkills } from './search.js'
 import { createShell } from './shell.js'
 import { renderStatusBar } from './status.js'
+import { HeaderVisual, TabBarVisual, injectHeaderStyles } from './visual/header.js'
 
 export const PAGE_TABS = ['skills', 'market', 'vault', 'settings', 'status']
 
@@ -68,16 +69,34 @@ export function createPage(options = {}) {
   const state = { query: '', sort: DEFAULT_SORT, direction: 'asc', tab: '' }
   if (Array.isArray(options.items)) skills.push(...options.items)
 
+  const tabs = tabSpecs(t)
+  const initialActive = PAGE_TABS.includes(options.active) ? options.active : PAGE_TABS[0]
+  injectHeaderStyles(doc)
+  const header = HeaderVisual(doc, {
+    title: options.title ?? '',
+    subtitle: options.subtitle,
+    onRefresh: options.onRefresh,
+    onClose: options.onClose,
+    refreshLabel: t('refresh'),
+    closeLabel: t('close'),
+  })
+  const tabbar = TabBarVisual(doc, {
+    tabs,
+    active: initialActive,
+    onSelect: (key) => switchTab(key),
+  })
   const shell = createShell({
     doc,
     t,
     title: options.title,
     subtitle: options.subtitle,
-    tabs: tabSpecs(t),
-    active: PAGE_TABS.includes(options.active) ? options.active : PAGE_TABS[0],
+    tabs,
+    active: initialActive,
     onClose: options.onClose,
     onRefresh: options.onRefresh,
     onSelect: (key) => switchTab(key),
+    header,
+    tabbar,
   })
 
   const body = el(doc, 'div', PAGE_CLASS.body)

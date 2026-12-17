@@ -93,50 +93,62 @@ export function createShell(options = {}) {
   const tabs = Array.isArray(options.tabs) ? options.tabs.slice() : []
   if (options.injectStyles !== false) injectShellStyles(doc)
 
-  const root = el(doc, 'div', SHELL_CLASS.root)
-  const head = el(doc, 'div', SHELL_CLASS.head)
-  const headText = el(doc, 'div', '')
-  const title = el(doc, 'h2', SHELL_CLASS.title, options.title ?? '')
-  const subtitle = options.subtitle === undefined ? null : el(doc, 'p', SHELL_CLASS.subtitle, options.subtitle)
-  headText.append(title)
-  if (subtitle !== null) headText.append(subtitle)
+ const root = el(doc, 'div', SHELL_CLASS.root)
+  let head
+  if (options.header) {
+    head = options.header
+  } else {
+    head = el(doc, 'div', SHELL_CLASS.head)
+    const headText = el(doc, 'div', '')
+    const title = el(doc, 'h2', SHELL_CLASS.title, options.title ?? '')
+    const subtitle = options.subtitle === undefined ? null : el(doc, 'p', SHELL_CLASS.subtitle, options.subtitle)
+    headText.append(title)
+    if (subtitle !== null) headText.append(subtitle)
 
-  const actions = el(doc, 'div', SHELL_CLASS.actions)
-  if (typeof options.onRefresh === 'function') {
-    const refresh = el(doc, 'button', SHELL_CLASS.tab, t('refresh'))
-    refresh.setAttribute('type', 'button')
-    refresh.addEventListener('click', () => options.onRefresh())
-    actions.append(refresh)
-  }
-  if (typeof options.onClose === 'function') {
-    const close = el(doc, 'button', SHELL_CLASS.tab, t('close'))
-    close.setAttribute('type', 'button')
-    close.addEventListener('click', () => options.onClose())
-    actions.append(close)
-  }
-  head.append(headText)
-  if (actions.children.length > 0) head.append(actions)
-
-  const tabbar = el(doc, 'div', SHELL_CLASS.tabs)
-  tabbar.setAttribute('role', 'tablist')
-  const buttons = new Map()
-  for (const tab of tabs) {
-    const button = el(doc, 'button', SHELL_CLASS.tab)
-    button.setAttribute('type', 'button')
-    button.setAttribute('role', 'tab')
-    button.setAttribute('data-tab', tab.key)
-    if (tab.icon !== undefined && tab.icon !== null) {
-      const icon = el(doc, 'span', SHELL_CLASS.tabIcon)
-      icon.append(tab.icon)
-      button.append(icon)
+    const actions = el(doc, 'div', SHELL_CLASS.actions)
+    if (typeof options.onRefresh === 'function') {
+      const refresh = el(doc, 'button', SHELL_CLASS.tab, t('refresh'))
+      refresh.setAttribute('type', 'button')
+      refresh.addEventListener('click', () => options.onRefresh())
+      actions.append(refresh)
     }
-    button.append(el(doc, 'span', SHELL_CLASS.tabLabel, tab.label ?? tab.key))
-    button.addEventListener('click', () => {
-      setActive(tab.key)
-      if (typeof options.onSelect === 'function') options.onSelect(tab.key)
-    })
-    buttons.set(tab.key, button)
-    tabbar.append(button)
+    if (typeof options.onClose === 'function') {
+      const close = el(doc, 'button', SHELL_CLASS.tab, t('close'))
+      close.setAttribute('type', 'button')
+      close.addEventListener('click', () => options.onClose())
+      actions.append(close)
+    }
+    head.append(headText)
+    if (actions.children.length > 0) head.append(actions)
+  }
+
+  let tabbar
+  const buttons = new Map()
+  let externalTabbar = null
+  if (options.tabbar) {
+    externalTabbar = options.tabbar
+    tabbar = externalTabbar.node
+  } else {
+    tabbar = el(doc, 'div', SHELL_CLASS.tabs)
+    tabbar.setAttribute('role', 'tablist')
+    for (const tab of tabs) {
+      const button = el(doc, 'button', SHELL_CLASS.tab)
+      button.setAttribute('type', 'button')
+      button.setAttribute('role', 'tab')
+      button.setAttribute('data-tab', tab.key)
+      if (tab.icon !== undefined && tab.icon !== null) {
+        const icon = el(doc, 'span', SHELL_CLASS.tabIcon)
+        icon.append(tab.icon)
+        button.append(icon)
+      }
+      button.append(el(doc, 'span', SHELL_CLASS.tabLabel, tab.label ?? tab.key))
+      button.addEventListener('click', () => {
+        setActive(tab.key)
+        if (typeof options.onSelect === 'function') options.onSelect(tab.key)
+      })
+      buttons.set(tab.key, button)
+      tabbar.append(button)
+    }
   }
 
   const body = el(doc, 'div', SHELL_CLASS.body)
@@ -146,6 +158,12 @@ export function createShell(options = {}) {
 
   // 只翻状态位，不动节点：重建会丢内容区、滚动位置和焦点。
   function setActive(key) {
+    if (externalTabbar !== null) {
+      if (typeof externalTabbar.has === 'function' && !externalTabbar.has(key)) return false
+      current = key
+      if (typeof externalTabbar.setActive === 'function') externalTabbar.setActive(key)
+      return true
+    }
     if (!buttons.has(key)) return false
     current = key
     for (const [name, button] of buttons) {

@@ -22,6 +22,15 @@
 
 - 预发布：BDD 镜像 `bdd/client/row-icon.feature` 与本切片同 commit；正式版为同构建双发。
 
+## 0.9.85 — 2026-12-17
+
+**页头与页签：18/600 标题、sticky 页签、下划线/胶囊两变体与窄屏图标轨（独立实现）。**
+
+- `src/client/visual/header.js`：`HeaderVisual`（icon20/标题18-600/副标12/刷新/关闭）、`TabBarVisual`（下划线/胶囊变体、计数 0 不渲染徽标、窄屏隐藏标签）、`tabbarClass`/`tabCountBadge`/`headerCss()`/`injectHeaderStyles`。
+- `src/client/shell.js` / `src/client/page.js`：`createShell` 可接受自定义 header/tabbar；页面页头与页签薄接入 v2 并注入样式表。
+- 测试：`tests/visual-header.test.mjs`（8 例，回退即红）。
+- B 切片：BDD 镜像 `bdd/client/visual/header.feature` 对应 `src/client/visual/header.js`。
+
 ## 0.9.84 — 2026-12-17
 
 **三态：空态 / 骨架 / 错误态（独立实现）。**

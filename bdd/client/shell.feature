@@ -3,7 +3,7 @@
 # @bdd-anchor: SHELL_CLASS
 # @bdd-anchor: injectShellStyles
 # @bdd-anchor: createShell
-# @bdd-hash: 2b7f0c180c69
+# @bdd-hash: bb349a156cb1
 
 Feature: client/shell
   作为本仓维护者

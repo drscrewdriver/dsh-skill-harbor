@@ -3,7 +3,7 @@
 # @bdd-anchor: PAGE_CLASS
 # @bdd-anchor: tabSpecs
 # @bdd-anchor: createPage
-# @bdd-hash: 01782d4093ad
+# @bdd-hash: f2a27043d13e
 
 Feature: client/page
   作为本仓维护者
