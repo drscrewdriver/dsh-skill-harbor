@@ -1,3 +1,11 @@
+## 0.9.77 — 2026-12-17
+
+**席位自愈：宿主后声明的槽位不再把面板丢掉。**
+
+- `src/client/seat-retry.js`：有界重试引擎。`startRetry(plan, step)` 立即求值一次（已声明槽位的宿主不付等待代价），未定形才按 250ms × 40 次上界续试；`stop()` 取消在途定时器，晚到的回调也不再求值；默认调度器带 `unref()`。
+- `src/client/seat.js`：`installSeat` 改为惰性求形，每次重读 `specDynamic`；`footer` 是暂定形态，`sidebar.panellist` 后到时先拆 footer 再注册整页（`page` 终态），`dispose` 关停重试并注销全部注册。
+- 测试：`node --test tests/seat.test.mjs tests/seat-retry.test.mjs`（19 + 4 例：晚声明后注册、footer 升级为 page、预算用尽即停、dispose 后晚到回调不挂载）。
+- B 切片：BDD 镜像 `bdd/client/seat-retry.feature` 对应 `src/client/seat-retry.js`；本版无额外内容提交。
 ## 0.9.76 — 2026-12-16
 
 - B 切片：BDD 镜像 `bdd/client/keyboard.feature` 对应 `src/client/keyboard.js`；本版无额外内容提交。

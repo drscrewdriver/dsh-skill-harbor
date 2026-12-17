@@ -3,7 +3,12 @@
  *
  * 这个模块决定「面板到底能不能被看见」：宿主同时给出 `main` + `sidebar.panellist`
  * 时注册一页 + 侧栏一行；只有 footer 动作槽的老线上退回单按钮；两者都没有就什么都不注册
- * （注册进不存在的槽位 = 一条永不渲染的账本记录）。形态只在安装时判定一次。
+ * （注册进不存在的槽位 = 一条永不渲染的账本记录）。
+ *
+ * ⚠️ 形态**不能只判一次**：宿主线的 layout/sidebar 在 apply() 之后才声明槽位，
+ * 一次判形在真宿主上恒为 `none`（bundle 跑过、`.dshh-` 样式 0 条、侧栏无行）。
+ * 所以这里交给 `seat-retry.js` 的 startRetry：立即判一次，未定形才续试，
+ * `footer` 是暂定形态，panellist 后到时先拆 footer 再注册整页。
  *
  * 两条宿主契约塑造了这里的写法：
  * - `layout.selectPanel(id)` 在 key 从未注册时**抛错**，所以打开路径要吞掉它并回布尔；
@@ -19,6 +24,7 @@ import { createPanel } from './panel.js'
 import { detectLang } from './lang.js'
 import { LOCALES } from './locales.js'
 import { report } from './diag.js'
+import { startRetry } from './seat-retry.js'
 
 export const MAIN_SEAT = 'main'
 export const ROW_SEAT = 'sidebar.panellist'
@@ -132,10 +138,22 @@ export function installSeat(ctx, options = {}) {
   const label = options.label ?? rowLabel
   const enabled = options.enabled ?? (() => true)
   const render = options.render ?? (() => null)
-  const kind = seatKindOf(slots)
-  const disposers = []
 
-  const mountInto = (seat, meta) => {
+  let kind = 'none'
+  let teardown = null
+
+  const clearMounts = () => {
+    const off = teardown
+    teardown = null
+    if (typeof off !== 'function') return
+    try {
+      off()
+    } catch {
+      // 一个坏 disposer 不能拖住其余席位的注销
+    }
+  }
+
+  const mountInto = (seat, meta, local) => {
     const inject = slots?.inject
     const register = slots?.register
     if (typeof inject !== 'function' || typeof register !== 'function') return
@@ -144,18 +162,52 @@ export function installSeat(ctx, options = {}) {
       if (!enabled()) return undefined
       return register.call(slots, meta, () => render())
     })
-    if (typeof off === 'function') disposers.push(off)
+    if (typeof off === 'function') local.push(off)
   }
 
-  if (kind === 'page') {
-    mountInto(MAIN_SEAT, { name: MAIN_SEAT, key: id, locale: PANEL_ID })
-    mountInto(ROW_SEAT, { name: ROW_SEAT, id, order, label, locale: PANEL_ID })
-  } else if (kind === 'footer') {
-    mountInto(FOOTER_SEAT, { name: FOOTER_SEAT, id, order, label, locale: PANEL_ID })
+  const mount = (next, local) => {
+    if (next === 'page') {
+      mountInto(MAIN_SEAT, { name: MAIN_SEAT, key: id, locale: PANEL_ID }, local)
+      mountInto(ROW_SEAT, { name: ROW_SEAT, id, order, label, locale: PANEL_ID }, local)
+      return
+    }
+    mountInto(FOOTER_SEAT, { name: FOOTER_SEAT, id, order, label, locale: PANEL_ID }, local)
   }
+
+  /** 重读一次形态；返回 true 表示已经没有要等的了。 */
+  const applyShape = () => {
+    const next = seatKindOf(slots)
+    if (next !== kind) {
+      clearMounts()
+      kind = next
+      if (next === 'page' || next === 'footer') {
+        const local = []
+        mount(next, local)
+        teardown = () => {
+          while (local.length > 0) {
+            const off = local.pop()
+            try {
+              off?.()
+            } catch {
+              // 一个坏 disposer 不能拖住其余的注销
+            }
+          }
+        }
+      }
+    }
+    // page 是终态（主页面 + 侧栏行都已注册）；footer/none 继续按预算复查
+    return kind === 'page'
+  }
+
+  const retry = startRetry(
+    { attempts: options.attempts, retryMs: options.retryMs, schedule: options.schedule, cancel: options.cancel },
+    applyShape,
+  )
 
   return {
-    kind,
+    get kind() {
+      return kind
+    },
     open() {
       if (kind !== 'page') return false
       return selectPanel(layout, id)
@@ -164,14 +216,8 @@ export function installSeat(ctx, options = {}) {
       selectPanel(layout, null)
     },
     dispose() {
-      while (disposers.length > 0) {
-        const off = disposers.pop()
-        try {
-          off?.()
-        } catch {
-          // 一个坏 disposer 不能拖住其余的注销
-        }
-      }
+      retry.stop()
+      clearMounts()
     },
   }
 }

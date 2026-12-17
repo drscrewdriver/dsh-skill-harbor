@@ -206,3 +206,82 @@ test('the shell reports and skips mounting when the ref never landed', () => {
   assert.equal(effects[0](), undefined)
   assert.equal(created.length, 0, 'no node means no panel: the rc.6 blank-card failure mode')
 })
+
+test('晚声明的槽位：footer 之后 panellist 到达，先拆 footer 再注册整页', () => {
+  const fake = createFakeSlots([FOOTER_SEAT])
+  const queued = []
+  const cancels = []
+  const handle = installSeat(undefined, {
+    render: () => null,
+    slots: fake.slots,
+    schedule: (run) => {
+      queued.push(run)
+      return queued.length
+    },
+    cancel: (token) => {
+      cancels.push(token)
+    },
+  })
+  assert.equal(handle.kind, 'footer')
+  assert.equal(fake.entriesFor(FOOTER_SEAT).length, 1)
+  fake.slots.show(MAIN_SEAT)
+  fake.slots.show(PANEL_SEAT)
+  queued.shift()()
+  assert.equal(handle.kind, 'page')
+  // 暂定的 footer 记录必须被拆掉，不能和整页并列
+  assert.equal(fake.entriesFor(FOOTER_SEAT).length, 0)
+  assert.equal(fake.entriesFor(MAIN_SEAT).length, 1)
+  assert.equal(fake.entriesFor(PANEL_SEAT).length, 1)
+  assert.equal(fake.entries.length, 2)
+  handle.dispose()
+  assert.equal(fake.entries.length, 0)
+})
+
+test('什么都没声明时按预算复查，之后定形为 none', () => {
+  const fake = createFakeSlots([])
+  const queued = []
+  const handle = installSeat(undefined, {
+    render: () => null,
+    slots: fake.slots,
+    attempts: 2,
+    schedule: (run) => {
+      queued.push(run)
+      return queued.length
+    },
+    cancel: () => {},
+  })
+  assert.equal(handle.kind, 'none')
+  let spent = 0
+  while (queued.length > 0) {
+    queued.shift()()
+    spent += 1
+  }
+  assert.equal(spent, 2)
+  assert.equal(handle.kind, 'none')
+  assert.equal(fake.entries.length, 0)
+})
+
+test('dispose 之后，晚到的重试不再挂载', () => {
+  const fake = createFakeSlots([])
+  const queued = []
+  const cancels = []
+  const handle = installSeat(undefined, {
+    render: () => null,
+    slots: fake.slots,
+    schedule: (run) => {
+      queued.push(run)
+      return queued.length
+    },
+    cancel: (token) => {
+      cancels.push(token)
+    },
+  })
+  handle.dispose()
+  assert.equal(cancels.length, 1)
+  fake.slots.show(MAIN_SEAT)
+  fake.slots.show(PANEL_SEAT)
+  for (const fn of queued.splice(0)) fn()
+  assert.equal(fake.entries.length, 0)
+  assert.equal(handle.kind, 'none')
+})
+
