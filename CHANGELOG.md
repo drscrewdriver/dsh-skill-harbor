@@ -46,6 +46,16 @@
 
 - 预发布：BDD 镜像 `bdd/client/row-icon.feature` 与本切片同 commit；正式版为同构建双发。
 
+## 0.9.91 — 2026-12-17
+
+**统一动效：显式过渡属性、焦点环与减少动效（transition: all 计数 0、reduce 全停）。**
+
+- `src/client/visual/motion.js`：`transitionFor`（过滤 all）、`motionCss()`（焦点环/shimmer/reduce 全停）、`injectMotionStyles`。
+- `src/client/status.js`：渲染状态条时注入统一动效样式。
+- 测试：`tests/visual-motion.test.mjs`（4 例；扫描 visual 目录断言 transition all 计数 0）。
+- S3 无新截图。
+- B 切片：BDD 镜像 `bdd/client/visual/motion.feature` 对应 `src/client/visual/motion.js`。
+
 ## 0.9.90 — 2026-12-17
 
 **诊断条皮：网关/监听器/预算三格 + 严重度染边（映射表驱动）。**
