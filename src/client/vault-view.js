@@ -10,6 +10,7 @@
  *
  * 数据仍走 `vault.js`（`createVaultSection`），本模块不发起请求。
  */
+import { injectSkinVaultStyles, matrixCoord } from './visual/skin-vault.js'
 
 export const VAULT_VIEW_CLASS = {
   matrix: 'dshh-vlt-matrix',
@@ -138,6 +139,7 @@ function mk(doc, tag, props = {}, ...children) {
 
 /** 矩阵 DOM：首列 sticky，格子带 data-state。空态一句话。 */
 export function renderVaultMatrix(doc, model, handlers = {}) {
+  injectSkinVaultStyles(doc)
   if (!model || model.empty === true) {
     return mk(doc, 'div', { className: VAULT_VIEW_CLASS.empty, 'data-state': 'empty', text: text(model?.emptyText) || '统筹矩阵为空' })
   }
@@ -148,16 +150,25 @@ export function renderVaultMatrix(doc, model, handlers = {}) {
   )
   table.appendChild(mk(doc, 'thead', {}, head))
   const body = mk(doc, 'tbody', {})
+  let rowIndex = 0
   for (const row of model.rows) {
     body.appendChild(mk(doc, 'tr', { className: VAULT_VIEW_CLASS.row, 'data-name': row.name },
       mk(doc, 'th', { className: `${VAULT_VIEW_CLASS.sticky} ${VAULT_VIEW_CLASS.name}`, scope: 'row', text: row.name }),
-      row.cells.map(cell => mk(doc, 'td', {
-        className: `${VAULT_VIEW_CLASS.cell} dshh-state dshh-state-${cell.tone}`,
-        'data-agent': cell.agent,
-        'data-state': cell.state,
-        text: cell.state,
-      })),
+      row.cells.map((cell, colIndex) => {
+        const coord = matrixCoord(rowIndex * model.columns.length + colIndex, model.columns.length)
+        return mk(doc, 'td', {
+          className: `${VAULT_VIEW_CLASS.cell} dshh-state dshh-state-${cell.tone}`,
+          'data-agent': cell.agent,
+          'data-state': cell.state,
+          'data-row': String(coord.row),
+          'data-col': String(coord.col),
+          'data-coord': `${coord.row}:${coord.col}`,
+          title: `${row.name} · ${cell.agent} · ${cell.state}`,
+          text: cell.state,
+        })
+      }),
     ))
+    rowIndex += 1
   }
   table.appendChild(body)
   if (typeof handlers.onPick === 'function') {

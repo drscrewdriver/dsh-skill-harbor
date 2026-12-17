@@ -5,7 +5,7 @@
 # @bdd-anchor: wizardSteps
 # @bdd-anchor: wizardState
 # @bdd-anchor: wizardNext
-# @bdd-hash: f4436dbcf8ce
+# @bdd-hash: 822d2531d003
 
 Feature: client/vault-view
   作为本仓维护者

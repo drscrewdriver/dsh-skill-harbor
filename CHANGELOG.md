@@ -38,6 +38,16 @@
 
 - 预发布：BDD 镜像 `bdd/client/row-icon.feature` 与本切片同 commit；正式版为同构建双发。
 
+## 0.9.89 — 2026-12-17
+
+**统筹矩阵皮：格子密度、悬停说明与图例模型（独立实现）。**
+
+- `src/client/visual/skin-vault.js`：`matrixCoord` 坐标纯函数、`vaultCellTone`/`cellLegend`、`renderVaultLegend`、`vaultSkinCss()`/`injectSkinVaultStyles`。
+- `src/client/vault-view.js`：矩阵格子补 `data-row`/`data-col`/`data-coord` 与 hover `title` 说明，并注入 v2 皮肤样式。
+- 测试：`tests/visual-skin-vault.test.mjs`（6 例，回退即红）。
+- 截图 2 张并入 Phase 4 验收收口（见 task_5_3）。
+- B 切片：BDD 镜像 `bdd/client/visual/skin-vault.feature` 对应 `src/client/visual/skin-vault.js`。
+
 ## 0.9.88 — 2026-12-17
 
 **已安装技能列表皮：40px 行、批量选择与状态徽标（独立实现）。**
