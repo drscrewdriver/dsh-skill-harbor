@@ -54,6 +54,15 @@
 
 - 预发布：BDD 镜像 `bdd/client/row-icon.feature` 与本切片同 commit；正式版为同构建双发。
 
+## 0.9.93 — 2026-12-17
+
+**统一图标集：currentColor、16/18/20 三档、24 viewBox、无裸 hex/fill 字面量。**
+
+- `src/client/visual/icons.js`：`ICONS` 路径集（10 枚）、`ICON_SIZES`/`iconSize`、`iconMarkup`/`renderIcon`、`iconCss`、`assertIconClean`。
+- 测试：`tests/visual-icons.test.mjs`（4 例；三档尺寸、viewBox 对齐、无裸 hex/fill）。
+- S3 无新截图。
+- B 切片：BDD 镜像 `bdd/client/visual/icons.feature` 对应 `src/client/visual/icons.js`。
+
 ## 0.9.92 — 2026-12-17
 
 **暗色对等：徽标底/次文/边框对比度修正（令牌 pair 表驱动，≥4.5，无裸 hex）。**
