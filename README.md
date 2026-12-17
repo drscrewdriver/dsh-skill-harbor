@@ -72,3 +72,19 @@ DSH skills-harbor plugin: one page with five tabs (overview / market / installed
 - Copy: ten UI languages live in `src/client/locales.js` (`zh, en, ja, ko, fr, de, it, ru, es, pt`); missing keys fall back to the key itself and never throw.
 - Releases: one source file = one BDD mirror = one version slice; `scripts/bdd-ladder.json` is the only mapping, and `npm test` also checks that ladder against `CHANGELOG.md`.
 
+
+## 视觉留档（真宿主截图）
+
+以下四张取自 farm 真宿主（DSH `0.3.0-rc.2`）安装 `dsh-skill-harbor@0.9.78` 后的实际渲染：
+
+| 场景 | 取法 | 文件 |
+| --- | --- | --- |
+| 宽 · 亮 | 宿主默认视口（1920×1080），浅色令牌 | `docs/screenshots/panel-wide-light.png` |
+| 宽 · 暗 | 同上 + 宿主暗色令牌（`body[data-ds-dark-theme]`） | `docs/screenshots/panel-wide-dark.png` |
+| 窄 · 亮 | 面板容器收窄到 454px（`flex-basis` 约束），看它在窄容器里的换行与折叠 | `docs/screenshots/panel-narrow-light.png` |
+| 窄 · 暗 | 同上 + 暗色令牌 | `docs/screenshots/panel-narrow-dark.png` |
+
+![宽 · 亮](./docs/screenshots/panel-wide-light.png)
+![宽 · 暗](./docs/screenshots/panel-wide-dark.png)
+![窄 · 亮](./docs/screenshots/panel-narrow-light.png)
+![窄 · 暗](./docs/screenshots/panel-narrow-dark.png)
