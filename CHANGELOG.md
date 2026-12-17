@@ -30,6 +30,16 @@
 
 - 预发布：BDD 镜像 `bdd/client/row-icon.feature` 与本切片同 commit；正式版为同构建双发。
 
+## 0.9.87 — 2026-12-17
+
+**技能市场卡化（重点面）：页头计数/排序、分类胶囊、3/2/1 网格与 4px 进度。**
+
+- `src/client/visual/skin-market.js`：`SKIN_MARKET` 类名组、`marketViewState` 四态分支、`clampProgress`（0–100 钳制）、`sortEntries`/`categoryChips`/`letterOf`、`renderMarketHeader`/`renderCategoryRow`/`renderMarketCards`/`renderMarketView`、`updateCardProgress`（只更新单卡）。
+- `src/client/market.js`：市场区套用 v2 根类与样式，头部计数/排序段、分类胶囊行、卡片字母块、2 行描述与 4px 进度条。
+- 测试：`tests/visual-skin-market.test.mjs`（8 例，回退即红）。
+- 真机截图 6 张留档并入 Phase 4 验收收口（见 task_5_3）。
+- B 切片：BDD 镜像 `bdd/client/visual/skin-market.feature` 对应 `src/client/visual/skin-market.js`。
+
 ## 0.9.86 — 2026-12-17
 
 **详情抽屉：右侧 420px 覆盖层、背景遮罩、180ms 进场与焦点归还（独立实现）。**

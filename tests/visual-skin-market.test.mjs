@@ -1,0 +1,155 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  MARKET_SKIN_CSS, SKIN_MARKET, SKIN_MARKET_STYLE_ID, categoryChips, clampProgress,
+  injectSkinMarketStyles, letterOf, marketSkinCss, marketViewState, renderCategoryRow,
+  renderMarketCards, renderMarketHeader, renderMarketView, sortEntries, updateCardProgress,
+} from '../src/client/visual/skin-market.js';
+import { assertNoRawColor } from '../src/client/visual/tokens.js';
+
+function node(tag) {
+  const n = {
+    tagName: tag, attrs: {}, children: [], listeners: {}, _text: '', parentNode: null, id: '', style: {},
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return this.attrs[k] ?? null; },
+    append(...kids) { for (const k of kids) { k.parentNode = this; this.children.push(k); } },
+    appendChild(kid) { kid.parentNode = this; this.children.push(kid); return kid; },
+    replaceChildren(...kids) { for (const k of kids) k.parentNode = this; this.children = kids; },
+    removeChild(kid) { const i = this.children.indexOf(kid); if (i >= 0) this.children.splice(i, 1); kid.parentNode = null; },
+    remove() { this.parentNode?.removeChild(this); },
+    addEventListener(type, fn) { this.listeners[type] = fn; },
+    get textContent() { return this._text !== '' ? this._text : this.children.map((c) => c.textContent).join(''); },
+    set textContent(v) { this._text = String(v); },
+  };
+  Object.defineProperty(n, 'className', { get() { return this.attrs.class; }, set(v) { this.attrs.class = String(v); } });
+  return n;
+}
+function fakeDoc() {
+  const head = node('head');
+  return {
+    head,
+    createElement: (tag) => node(tag),
+    createTextNode: (text) => { const n = node('#text'); n.textContent = text; return n; },
+    getElementById: (id) => head.children.find((c) => c.id === id) ?? null,
+  };
+}
+function walk(n, out = []) {
+  out.push(n);
+  for (const c of n.children ?? []) if (c && typeof c === 'object') walk(c, out);
+  return out;
+}
+
+test('visual market: progress clamps to 0..100 integer', () => {
+  assert.equal(clampProgress(-5), 0);
+  assert.equal(clampProgress(150), 100);
+  assert.equal(clampProgress(42.6), 43);
+  assert.equal(clampProgress(Number.NaN), 0);
+  assert.equal(clampProgress('50'), 0);
+});
+
+test('visual market: explicit loading/error/empty/ready branches', () => {
+  assert.equal(marketViewState({ loading: true, entries: [] }), 'loading');
+  assert.equal(marketViewState({ error: 'boom', entries: [] }), 'error');
+  assert.equal(marketViewState({ entries: [] }), 'empty');
+  assert.equal(marketViewState({ entries: [{ id: 'a' }] }), 'ready');
+  const doc = fakeDoc();
+  assert.equal(renderMarketView(doc, { loading: true, entries: [] }).attrs['data-state'], 'loading');
+  assert.equal(renderMarketView(doc, { error: 'boom', entries: [] }).textContent, 'boom');
+  assert.equal(renderMarketView(doc, { entries: [] }).attrs['data-state'], 'empty');
+  assert.equal(renderMarketView(doc, { entries: [{ id: 'a', name: 'A' }] }).className, SKIN_MARKET.grid);
+});
+
+test('visual market: letter block, sorting and category pills are pure', () => {
+  assert.equal(letterOf({ name: 'alpha' }), 'A');
+  assert.equal(letterOf({ displayName: 'Beta' }), 'B');
+  assert.equal(letterOf({}), '?');
+  const entries = [
+    { name: 'zeta', displayName: 'Zeta', sourceId: 's1', sourceLabel: 'Source 1', auditVerdict: 'allow' },
+    { name: 'alpha', displayName: 'Alpha', sourceId: 's2', sourceLabel: 'Source 2', auditVerdict: 'warn' },
+  ];
+  assert.deepEqual(sortEntries(entries, 'name', 'asc').map((e) => e.name), ['alpha', 'zeta']);
+  assert.deepEqual(sortEntries(entries, 'name', 'desc').map((e) => e.name), ['zeta', 'alpha']);
+  assert.deepEqual(sortEntries(entries, 'source', 'asc').map((e) => e.name), ['zeta', 'alpha']);
+  const chips = categoryChips(entries);
+  assert.equal(chips.length, 2);
+  assert.deepEqual(chips.map((c) => c.count), [1, 1]);
+  const doc = fakeDoc();
+  const row = renderCategoryRow(doc, { chips, total: 2, active: 's1', onPick: () => {} });
+  const buttons = row.children;
+  assert.equal(buttons.length, 3);
+  assert.equal(buttons[0].attrs['data-chip'], 'all');
+  assert.equal(buttons[1].attrs['aria-pressed'], 'true');
+  assert.equal(buttons[2].attrs['aria-pressed'], 'false');
+});
+
+test('visual market: header shows count and emits sort changes', () => {
+  const doc = fakeDoc();
+  const changes = [];
+  const head = renderMarketHeader(doc, { count: 7, sortKey: 'name', onSort: (key, dir) => changes.push([key, dir]) });
+  assert.equal(head.className, SKIN_MARKET.head);
+  assert.equal(head.children[0].textContent, '7');
+  const sort = head.children[1];
+  assert.equal(sort.className, SKIN_MARKET.sort);
+  sort.value = 'source';
+  sort.listeners.change();
+  assert.deepEqual(changes, [['source', 'asc']]);
+});
+
+test('visual market: cards carry letter/name/badges/desc/install/progress and clamp', () => {
+  const doc = fakeDoc();
+  const previewed = [];
+  const entries = [
+    { id: 'a', name: 'alpha', displayName: 'Alpha', sourceLabel: 'Src', description: 'desc A', auditVerdict: 'allow', progress: 150 },
+    { id: 'b', name: 'beta', displayName: 'Beta', sourceLabel: 'Src', description: 'desc B', auditVerdict: 'block', installed: { stale: true } },
+  ];
+  const grid = renderMarketCards(doc, entries, { preview: (id) => previewed.push(id) });
+  assert.equal(grid.className, SKIN_MARKET.grid);
+  const cards = grid.children;
+  assert.equal(cards.length, 2);
+  assert.equal(cards[0].attrs['data-letter'], 'A');
+  const cardNodes = walk(cards[0]);
+  assert.equal(cardNodes.find((n) => n.className === SKIN_MARKET.name).textContent, 'Alpha');
+  assert.equal(cardNodes.find((n) => n.className === SKIN_MARKET.desc).textContent, 'desc A');
+  assert.ok(cardNodes.some((n) => n.className === SKIN_MARKET.letter && n.textContent === 'A'));
+  const install = cardNodes.find((n) => n.className === SKIN_MARKET.install);
+  install.listeners.click();
+  assert.deepEqual(previewed, ['a']);
+  const cards2 = renderMarketCards(doc, entries, { preview: (id) => previewed.push(id) });
+  assert.equal(cards2.children[0].children.find((n) => n.className === SKIN_MARKET.progress).attrs['aria-valuenow'], '100');
+  const bar = walk(cards2.children[0]).find((n) => n.attrs['data-role'] === 'progress-bar');
+  assert.equal(bar.style.width, '100%');
+  const otherBar = walk(cards2.children[1]).find((n) => n.attrs['data-role'] === 'progress-bar');
+  const before = otherBar.style.width;
+  assert.equal(updateCardProgress(cards2.children[0], 42.6), 43);
+  assert.equal(walk(cards2.children[0]).find((n) => n.attrs['data-role'] === 'progress-bar').style.width, '43%');
+  assert.equal(otherBar.style.width, before);
+  assert.equal(updateCardProgress(cards2.children[0], 999), 100);
+});
+
+test('visual market: CSS pins grid 3/2/1, 4px progress, 15-600 name and line clamp', () => {
+  const css = marketSkinCss();
+  assert.ok(css.includes('grid-template-columns:repeat(3,minmax(0,1fr))'));
+  assert.ok(css.includes('@container (max-width:959px)'));
+  assert.ok(css.includes('@container (max-width:639px)'));
+  assert.ok(css.includes('height:4px'));
+  assert.ok(css.includes('font-size:15px;font-weight:600'));
+  assert.ok(css.includes('-webkit-line-clamp:2'));
+  assert.ok(css.includes('content:attr(data-letter)'));
+  assert.ok(css.includes('transition:width 200ms'));
+  assert.ok(css.includes('@media (prefers-reduced-motion:reduce)'));
+  assert.doesNotThrow(() => assertNoRawColor(css));
+  assert.ok(MARKET_SKIN_CSS.includes('dshh_v2_market'));
+});
+
+test('visual market: injects CSS once per document and refcounts disposal', () => {
+  const doc = fakeDoc();
+  const off1 = injectSkinMarketStyles(doc);
+  const off2 = injectSkinMarketStyles(doc);
+  const styles = doc.head.children.filter((c) => c.id === SKIN_MARKET_STYLE_ID);
+  assert.equal(styles.length, 1);
+  assert.equal(styles[0].textContent, MARKET_SKIN_CSS);
+  off1();
+  assert.equal(doc.head.children.some((c) => c.id === SKIN_MARKET_STYLE_ID), true);
+  off2();
+  assert.equal(doc.head.children.some((c) => c.id === SKIN_MARKET_STYLE_ID), false);
+});

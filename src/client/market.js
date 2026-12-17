@@ -11,10 +11,13 @@
  * warn 档需二次确认：**自绘两步按钮**（第一次点击只上膛），不用 `window.confirm`——宿主 webview 里
  * 原生弹窗要么被屏蔽要么阻塞整个 UI，且拿不到多语文案。
  */
+import { SKIN_MARKET, categoryChips, injectSkinMarketStyles, letterOf, renderCategoryRow, renderMarketHeader, sortEntries } from './visual/skin-market.js'
+
 export function createMarketSection(options = {}) {
   const api = options.api
   const t = options.t || {}
   const doc = options.document ?? (typeof document !== 'undefined' ? document : null)
+  injectSkinMarketStyles(doc)
   /** 进度的轮询间隔：真实环境 400ms 够跟手；单测传 0 免等。 */
   const pollMs = Number.isFinite(options.pollMs) ? options.pollMs : 400
 
@@ -46,10 +49,19 @@ export function createMarketSection(options = {}) {
     updating: false,
     armedUninstall: null,
     job: null,
+    sortKey: '',
+    direction: 'asc',
   }
 
-  const node = mk('div', { className: 'dshh-market' })
+  const node = mk('div', { className: 'dshh-market ' + SKIN_MARKET.root })
   const toolbar = mk('div', { className: 'dshh-toolbar' })
+  const header = renderMarketHeader(doc, {
+    count: 0,
+    sortKey: 'name',
+    direction: 'asc',
+    onSort: (key, direction) => { state.sortKey = key; state.direction = direction; renderList() },
+  })
+  const chipBox = mk('div', { className: 'dshh_v2_market_chip_box' })
   const previewBox = mk('div', { className: 'dshh-mkt-preview-wrap' })
   const listBox = mk('div', { className: 'dshh-market-list' })
   const installsBox = mk('div', { className: 'dshh-market-installs' })
@@ -77,7 +89,7 @@ export function createMarketSection(options = {}) {
   const statusLine = mk('div', { className: 'dshh-market-status' })
 
   toolbar.append(search, sourceSel, refreshBtn, updateBtn)
-  node.append(toolbar, statusLine, previewBox, listBox, installsBox, detailBox)
+  node.append(toolbar, header, chipBox, statusLine, previewBox, listBox, installsBox, detailBox)
 
   function mk(tag, props = {}, children = []) {
     const elx = doc.createElement(tag)
@@ -131,6 +143,16 @@ export function createMarketSection(options = {}) {
   }
 
   function renderStatus() {
+    const countNode = header.children?.[0]
+    if (countNode) countNode.textContent = String(state.entries.length)
+    if (chipBox && typeof chipBox.replaceChildren === 'function') {
+      chipBox.replaceChildren(renderCategoryRow(doc, {
+        chips: categoryChips(state.entries),
+        total: state.entries.length,
+        active: state.source === '' ? 'all' : state.source,
+        onPick: (key) => { sourceSel.value = key === 'all' ? '' : key; void load() },
+      }))
+    }
     const hits = state.sources.filter(x => x.hit)
     const oldest = hits.length > 0 ? Math.max(...hits.map(x => x.cacheAgeMs || 0)) : 0
     const parts = [`${t.marketEntries || 'entries'}: ${state.entries.length}`]
@@ -156,7 +178,8 @@ export function createMarketSection(options = {}) {
       return
     }
 
-    const rows = state.entries.map(entry => {
+    const ordered = state.sortKey === '' ? state.entries : sortEntries(state.entries, state.sortKey, state.direction)
+    const rows = ordered.map(entry => {
       const badges = [
         mk('span', {
           className: `dshh-state dshh-state-${verdictClass(entry.auditVerdict)}`,
@@ -179,7 +202,7 @@ export function createMarketSection(options = {}) {
         badges.push(mk('span', { className: 'dshh-state dshh-state-warn', text: t.marketStale || 'update' }))
       }
 
-      const row = mk('div', { className: 'dshh-market-row' }, [
+      const row = mk('div', { className: 'dshh-market-row', 'data-letter': letterOf(entry) }, [
         mk('div', { className: 'dshh-market-name' }, [
           mk('strong', { text: entry.displayName || entry.name }),
           mk('span', { className: 'dshh-dup-meta', text: ` ${entry.name} @ ${entry.sourceLabel}` }),
@@ -201,6 +224,9 @@ export function createMarketSection(options = {}) {
           title: entry.installed ? (t.marketInstallSoon || '') : '',
           onClick: () => openPreview(entry),
         }),
+        mk('div', { className: SKIN_MARKET.progress }, [
+          mk('div', { className: SKIN_MARKET.bar, 'data-role': 'progress-bar', style: 'width:0%' }),
+        ]),
       ])
       return row
     })
