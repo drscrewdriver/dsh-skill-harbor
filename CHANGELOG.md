@@ -26,6 +26,15 @@
 
 - 预发布：BDD 镜像 `bdd/client/row-icon.feature` 与本切片同 commit；正式版为同构建双发。
 
+## 0.9.86 — 2026-12-17
+
+**详情抽屉：右侧 420px 覆盖层、背景遮罩、180ms 进场与焦点归还（独立实现）。**
+
+- `src/client/visual/drawer.js`：`DrawerVisual`（对话框/遮罩关闭/关闭按钮）、`drawerDuration`（motion.enter / reduce 0ms）、`restoreFocus` 焦点还原、`drawerCss()` 与 `injectDrawerStyles`。
+- `src/client/detail.js`：技能详情抽屉加挂 v2 类与样式表，打开记录焦点、关闭还原焦点；原 Esc/遮罩关闭保持。
+- 测试：`tests/visual-drawer.test.mjs`（6 例，回退即红）。
+- B 切片：BDD 镜像 `bdd/client/visual/drawer.feature` 对应 `src/client/visual/drawer.js`。
+
 ## 0.9.85 — 2026-12-17
 
 **页头与页签：18/600 标题、sticky 页签、下划线/胶囊两变体与窄屏图标轨（独立实现）。**

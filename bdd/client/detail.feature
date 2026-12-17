@@ -4,7 +4,7 @@
 # @bdd-anchor: detailFacts
 # @bdd-anchor: detailActions
 # @bdd-anchor: createDrawer
-# @bdd-hash: 1a876d07d61c
+# @bdd-hash: c5ba511a030a
 
 Feature: client/detail
   作为本仓维护者

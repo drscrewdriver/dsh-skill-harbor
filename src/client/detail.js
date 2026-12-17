@@ -13,6 +13,8 @@
  * 纯逻辑（`detailFacts` / `detailActions`）+ 极薄 DOM，不依赖 React，也不读全局 document。
  */
 
+import { DRAWER, injectDrawerStyles, restoreFocus } from './visual/drawer.js'
+
 export const DETAIL_CLASS = {
   overlay: 'dshh-detail-overlay',
   panel: 'dshh-detail',
@@ -140,12 +142,14 @@ export function createDrawer(options = {}) {
   if (doc === undefined || doc === null || typeof doc.createElement !== 'function') {
     throw new Error('createDrawer: no document (pass options.doc in a non-browser environment)')
   }
+  injectDrawerStyles(doc)
   const el = elementFactory(doc)
   const labels = options.labels ?? {}
   const onAction = typeof options.onAction === 'function' ? options.onAction : () => {}
   const onClose = typeof options.onClose === 'function' ? options.onClose : () => {}
   let open = false
   let current = null
+  let lastFocus = null
 
   const body = el('div', { className: DETAIL_CLASS.body })
   const actions = el('div', { className: DETAIL_CLASS.actions })
@@ -156,18 +160,20 @@ export function createDrawer(options = {}) {
     'aria-label': labels.close ?? 'Close',
     text: '×',
   })
-  const panel = el('div', { className: DETAIL_CLASS.panel, role: 'dialog', 'aria-modal': 'true' }, [
+  const panel = el('div', { className: `${DETAIL_CLASS.panel} ${DRAWER.panel}`, role: 'dialog', 'aria-modal': 'true' }, [
     el('div', { className: DETAIL_CLASS.head }, [title, closeBtn]),
     el('div', { className: DETAIL_CLASS.section }, [body]),
     actions,
   ])
-  const overlay = el('div', { className: DETAIL_CLASS.overlay, hidden: 'true' }, [panel])
+  const overlay = el('div', { className: `${DETAIL_CLASS.overlay} ${DRAWER.overlay}`, hidden: 'true' }, [panel])
 
   function close() {
     if (!open) return
     open = false
     current = null
     overlay.setAttribute('hidden', 'true')
+    restoreFocus(lastFocus)
+    lastFocus = null
     onClose()
   }
 
@@ -190,6 +196,7 @@ export function createDrawer(options = {}) {
   if (typeof doc.addEventListener === 'function') doc.addEventListener('keydown', onKeydown)
 
   function openFor(skill, extra = {}) {
+    lastFocus = doc.activeElement ?? null
     current = skill
     open = true
     title.textContent = String(skill?.name ?? '')
