@@ -34,6 +34,16 @@
 
 - 预发布：BDD 镜像 `bdd/client/row-icon.feature` 与本切片同 commit；正式版为同构建双发。
 
+## 0.9.88 — 2026-12-17
+
+**已安装技能列表皮：40px 行、批量选择与状态徽标（独立实现）。**
+
+- `src/client/visual/skin-skills.js`：`SKILLS_SKIN` 类名组、`toggleSelection`/`selectionCount` 批量选择纯函数、`skillStatus`/`statusToneClass` 状态映射、`renderSkillRow`、`skillsSkinCss()`/`injectSkinSkillsStyles`。
+- `src/client/page.js`：技能行改走 `renderSkillRow`（复选框/标题/元信息/状态徽标），注入皮肤样式。
+- 测试：`tests/visual-skin-skills.test.mjs`（5 例，回退即红）。
+- 截图 2 张并入 Phase 4 验收收口（见 task_5_3）。
+- B 切片：BDD 镜像 `bdd/client/visual/skin-skills.feature` 对应 `src/client/visual/skin-skills.js`。
+
 ## 0.9.87 — 2026-12-17
 
 **技能市场卡化（重点面）：页头计数/排序、分类胶囊、3/2/1 网格与 4px 进度。**

@@ -5,8 +5,8 @@
   "package": "dsh-skill-harbor",
   "baseVersion": "0.9.1",
   "from": "0.9.2",
-  "to": "0.9.87",
-  "totalSlices": 86,
+  "to": "0.9.88",
+  "totalSlices": 87,
   "versionFiles": [
     "package.json",
     "dsh.plugin.json",
@@ -1054,6 +1054,18 @@
       "published": {
         "rc": true,
         "release": true
+      }
+    },
+    {
+      "index": 87,
+      "src": "src/client/visual/skin-skills.js",
+      "mirror": "bdd/client/visual/skin-skills.feature",
+      "version": "0.9.88",
+      "rcVersion": "0.9.88-rc.1",
+      "type": "B",
+      "published": {
+        "rc": false,
+        "release": false
       }
     }
   ],

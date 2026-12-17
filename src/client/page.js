@@ -19,6 +19,7 @@ import { DEFAULT_SORT, SORT_KEYS, selectSkills } from './search.js'
 import { createShell } from './shell.js'
 import { renderStatusBar } from './status.js'
 import { HeaderVisual, TabBarVisual, injectHeaderStyles } from './visual/header.js'
+import { injectSkinSkillsStyles, renderSkillRow, toggleSelection } from './visual/skin-skills.js'
 
 export const PAGE_TABS = ['skills', 'market', 'vault', 'settings', 'status']
 
@@ -66,9 +67,11 @@ export function createPage(options = {}) {
   const t = typeof options.t === 'function' ? options.t : (key) => key
   const sections = options.sections ?? {}
   const skills = []
+  let selectedSkills = []
   const state = { query: '', sort: DEFAULT_SORT, direction: 'asc', tab: '' }
   if (Array.isArray(options.items)) skills.push(...options.items)
 
+  injectSkinSkillsStyles(doc)
   const tabs = tabSpecs(t)
   const initialActive = PAGE_TABS.includes(options.active) ? options.active : PAGE_TABS[0]
   injectHeaderStyles(doc)
@@ -130,12 +133,12 @@ export function createPage(options = {}) {
     items: [],
     moreLabel: t('loadMore'),
     renderRow: (row) => {
-      const node = el(doc, 'button', 'dshh-page-row', String(row?.name ?? ''))
-      node.setAttribute('type', 'button')
-      if (typeof node.addEventListener === 'function') {
-        node.addEventListener('click', () => openDetail(row))
-      }
-      return node
+      const id = String(row?.name ?? row?.id ?? '')
+      return renderSkillRow(doc, row, {
+        selected: selectedSkills.includes(id),
+        onOpen: () => openDetail(row),
+        onToggle: () => { selectedSkills = toggleSelection(selectedSkills, id) },
+      })
     },
   })
 
