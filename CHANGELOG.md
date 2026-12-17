@@ -1,3 +1,7 @@
+## 0.9.79-rc.1 — 2026-12-17
+
+- 预发布：BDD 镜像 `bdd/client/row-icon.feature` 与本切片同 commit；正式版为同构建双发。
+
 ## 0.9.79 — 2026-12-17
 
 **侧栏行只放图标：`sidebar.panellist` 不再被塞进整块面板。**
