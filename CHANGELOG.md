@@ -18,6 +18,14 @@
 
 - 预发布：BDD 镜像 `bdd/client/row-icon.feature` 与本切片同 commit；正式版为同构建双发。
 
+## 0.9.84 — 2026-12-17
+
+**三态：空态 / 骨架 / 错误态（独立实现）。**
+
+- `src/client/visual/states.js`：`EmptyVisual`（40px 图标 + 15/600 标题 + hint + CTA）、`SkeletonVisual(row|card|text)`（卡片/行骨架尺寸分别等于 `cardHeight()`/`rowHeight()`）、`ErrorVisual`（原因 + 可执行建议文案键 + 重试）。
+- 测试：`tests/visual-states.test.mjs`（5 例，回退即红）。
+- B 切片：BDD 镜像 `bdd/client/visual/states.feature` 对应 `src/client/visual/states.js`。
+
 ## 0.9.83 — 2026-12-17
 
 **行列表：40px 行高、整行 hover 与选中左 2px 主色条（独立实现）。**
