@@ -10,6 +10,14 @@
 
 - 预发布：BDD 镜像 `bdd/client/row-icon.feature` 与本切片同 commit；正式版为同构建双发。
 
+## 0.9.82 — 2026-12-17
+
+**卡片与网格：整卡可点、3→2→1 列与容器查询回退（独立实现）。**
+
+- `src/client/visual/card.js`：`CARD` 类名组、`CARD_METRICS`/`cardHeight()`、`GRID_TEMPLATE`、`columnsFor(width)`（320/640/960 → 1/2/3 列）与 `cardCss()`（整卡 `::after` 覆盖、`box-sizing:border-box`、`@container` 与 `@supports` 回退）。
+- 测试：`tests/visual-card.test.mjs`（5 例，回退即红）。
+- B 切片：BDD 镜像 `bdd/client/visual/card.feature` 对应 `src/client/visual/card.js`。
+
 ## 0.9.81 — 2026-12-17
 
 **原语层：按钮 / 徽标 / 胶囊 / 骨架等 8 个视觉原语（独立实现）。**
