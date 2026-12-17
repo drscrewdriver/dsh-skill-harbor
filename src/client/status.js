@@ -10,6 +10,7 @@
  *    否则用户会把十分钟前的快照当成现在。
  * 3. **纯函数出模型，DOM 只负责画**：`statusTiles` 可在 node 里断言，`renderStatusBar` 只读模型。
  */
+import { injectSkinStatusStyles, severityTone } from './visual/skin-status.js'
 
 export const STATUS_STYLE_ID = 'dsh-skill-harbor-status'
 
@@ -139,6 +140,7 @@ export function attentionTiles(tiles) {
  */
 export function renderStatusBar(doc, tiles) {
   if (doc === undefined || doc === null || typeof doc.createElement !== 'function') return null
+  injectSkinStatusStyles(doc)
   const bar = doc.createElement('div')
   bar.className = STATUS_CLASS.bar
   bar.setAttribute('role', 'status')
@@ -148,6 +150,7 @@ export function renderStatusBar(doc, tiles) {
     cell.className = STATUS_CLASS.tile
     cell.setAttribute('data-kind', String(tile.kind ?? ''))
     cell.setAttribute('data-state', String(tile.state ?? 'unknown'))
+    cell.setAttribute('data-tone', severityTone(String(tile.state ?? 'unknown')))
     const label = doc.createElement('span')
     label.className = STATUS_CLASS.label
     label.textContent = String(tile.label ?? '')

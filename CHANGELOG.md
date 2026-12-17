@@ -42,6 +42,16 @@
 
 - 预发布：BDD 镜像 `bdd/client/row-icon.feature` 与本切片同 commit；正式版为同构建双发。
 
+## 0.9.90 — 2026-12-17
+
+**诊断条皮：网关/监听器/预算三格 + 严重度染边（映射表驱动）。**
+
+- `src/client/visual/skin-status.js`：`SEVERITY_TONE_TABLE`/`severityTone`/`severityRank`、`statusSkinCss()`/`injectSkinStatusStyles`。
+- `src/client/status.js`：状态格补 `data-tone`（来自严重度映射），注入 v2 状态条样式。
+- 测试：`tests/visual-skin-status.test.mjs`（4 例，回退即红）。
+- 截图 2 张并入 Phase 4 验收收口（见 task_5_3）。
+- B 切片：BDD 镜像 `bdd/client/visual/skin-status.feature` 对应 `src/client/visual/skin-status.js`。
+
 ## 0.9.89 — 2026-12-17
 
 **统筹矩阵皮：格子密度、悬停说明与图例模型（独立实现）。**

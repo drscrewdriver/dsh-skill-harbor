@@ -5,7 +5,7 @@
 # @bdd-anchor: STATUS_STATES
 # @bdd-anchor: DEFAULT_STALE_MS
 # @bdd-anchor: stateOf
-# @bdd-hash: fba0e5de2cb4
+# @bdd-hash: a29954af9e62
 
 Feature: client/status
   作为本仓维护者
