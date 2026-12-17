@@ -1,3 +1,14 @@
+## 0.9.79 — 2026-12-17
+
+**侧栏行只放图标：`sidebar.panellist` 不再被塞进整块面板。**
+
+- 真机复现（0.3.0-rc.2 + farm web 格）：侧栏「技能港湾」行被撑成 258×541，DOM 里整块 `.dshh-root`（页签 + 拖入区 + 表格）挂在 `sidebar.panel.icon` → `sidebar.panellist` → `span.panelGlyph` 里。宿主契约是**这条 list 只投影行图标**（`ui-sidebar/src/client/PanelIcon.tsx` 用 `renderSlot('sidebar.panellist', { size: wide ? 16 : 18, active }, { only: id })`），行标题来自 layout 的面板元数据。
+- `src/client/seat.js`：`installSeat` 新增 `renderRow`；`main` 席位用 `render`（整页），`sidebar.panellist` 只拿 `renderRow`；注册回调改为透传宿主 props（`{ size, active }` 丢了就画不出图标）。
+ - `src/client/row-icon.js`：抽 `harborGlyph()`；新增 `HarborRowIcon`（行图标，currentColor 跟随行文字色），`HarborSettingsIcon` 复用同一份 path。
+ - `src/client/mount.js` / `src/client.js`：改从 `row-icon.js` import 图标；席位注册传 `renderRow: (props) => React.createElement(HarborRowIcon, props)`。
+- 测试：`node --test tests/seat.test.mjs`（16 例，新增「panellist 行拿图标渲染、不拿整页」；回退该改动即变红）。
+ - 测试：`node --test tests/seat.test.mjs tests/row-icon.test.mjs`（16 + 3 例：行图标尺寸/currentColor、设置图标 active 强调色、mount.js 不再持有图形且产物内联 row-icon.js）。
+
 ## 0.9.78 — 2026-12-17
 
 **席位形态归一：只暴露 `spec(name)` 的宿主线也能挂上面板。**

@@ -15,6 +15,14 @@
  * - 槽的 mount 回调可能在每次重新显示时再跑，所以 `enabled` 在回调内部读（gatedMount）：
  *   席位隐藏期间关掉开关，回来时挂的就是空。
  *
+ * ⚠️ **`sidebar.panellist` 是行图标的 list，不是行内容**（VERIFIED@0.2.3-alpha.2 /
+ * 0.3.0-rc.2 真机）：宿主 `ui-sidebar/src/client/PanelIcon.tsx` 用
+ * `renderSlot('sidebar.panellist', { size: wide ? 16 : 18, active }, { only: id })`
+ * 把这条 list 的注册项画进 `span.panelGlyph`（aria-hidden，16/18px）；行标题来自
+ * layout 的面板元数据，与这条 list 无关。0.9.78 及更早把**整块面板**注册进这条 list，
+ * 真机上侧栏行被撑成一堆面板内容（行实测 258×541，而正常行 32px）。
+ * 所以：`render` 只进 `main` 席位，行只拿 `renderRow`（一个图标）。
+ *
  * ⚠️ 本模块**不** import `react`（宿主共享模块表里的那个）：react 只在
  * `src/client/react.js` 取一次，且 `node --test` 解析不到裸模块名。
  * React 包裹壳因此是工厂 `createSeatShell(React)`：传真 React 得真组件，
@@ -123,7 +131,8 @@ export function createSeatShell(React, options = {}) {
  * @param {{ get?: (name: string) => unknown } | undefined} ctx
  * @param {{
  *   slots?: object, layout?: object, id?: string, order?: number,
- *   render?: () => unknown, enabled?: () => boolean,
+ *   render?: () => unknown, renderRow?: (props: object) => unknown,
+ *   enabled?: () => boolean,
  *   label?: () => string
  * }} [options]
  * @returns {{
@@ -142,6 +151,8 @@ export function installSeat(ctx, options = {}) {
   const label = options.label ?? rowLabel
   const enabled = options.enabled ?? (() => true)
   const render = options.render ?? (() => null)
+  // 行图标：宿主把 `{ size, active }` 作为 props 交给注册函数，必须原样透传
+  const renderRow = options.renderRow ?? (() => null)
 
   let kind = 'none'
   let teardown = null
@@ -157,25 +168,26 @@ export function installSeat(ctx, options = {}) {
     }
   }
 
-  const mountInto = (slots, seat, meta, local) => {
+  const mountInto = (slots, seat, meta, local, component) => {
     const inject = slots?.inject
     const register = slots?.register
     if (typeof inject !== 'function' || typeof register !== 'function') return
     const off = inject.call(slots, seat, () => {
       // gatedMount：席位重新显示时开关可能已经关了，此时什么都不挂
       if (!enabled()) return undefined
-      return register.call(slots, meta, () => render())
+      // props 透传：行图标槽的 `{ size, active }` 丢了就画不出图标，只能往行里塞内容
+      return register.call(slots, meta, (props) => component(props))
     })
     if (typeof off === 'function') local.push(off)
   }
 
   const mount = (slots, next, local) => {
     if (next === 'page') {
-      mountInto(slots, MAIN_SEAT, { name: MAIN_SEAT, key: id, locale: PANEL_ID }, local)
-      mountInto(slots, ROW_SEAT, { name: ROW_SEAT, id, order, label, locale: PANEL_ID }, local)
+      mountInto(slots, MAIN_SEAT, { name: MAIN_SEAT, key: id, locale: PANEL_ID }, local, render)
+      mountInto(slots, ROW_SEAT, { name: ROW_SEAT, id, order, label, locale: PANEL_ID }, local, renderRow)
       return
     }
-    mountInto(slots, FOOTER_SEAT, { name: FOOTER_SEAT, id, order, label, locale: PANEL_ID }, local)
+    mountInto(slots, FOOTER_SEAT, { name: FOOTER_SEAT, id, order, label, locale: PANEL_ID }, local, render)
   }
 
   /** 重读一次形态；返回 true 表示已经没有要等的了。 */

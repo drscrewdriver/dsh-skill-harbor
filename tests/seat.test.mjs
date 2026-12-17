@@ -114,6 +114,26 @@ test('page shape: registers a main page and the panellist row, nothing on the fo
   assert.equal(fake.entries.length, 0)
 })
 
+test('the panellist row gets the icon render, never the page', () => {
+  const fake = createFakeSlots([MAIN_SEAT, ROW_SEAT])
+  const seen = []
+  const seat = installSeat({}, {
+    slots: fake.slots,
+    render: () => 'PAGE',
+    renderRow: (props) => {
+      seen.push(props)
+      return 'ICON'
+    },
+  })
+  const [main] = fake.entriesFor(MAIN_SEAT)
+  const [row] = fake.entriesFor(ROW_SEAT)
+  assert.equal(main.component(), 'PAGE')
+  assert.deepEqual(seen, [], 'the main page render and the row render are separate components')
+  assert.equal(row.component({ size: 18, active: true }), 'ICON')
+  assert.deepEqual(seen, [{ size: 18, active: true }], 'the host props reach the row render')
+  seat.dispose()
+})
+
 test('footer shape: an old line gets one footer button and cannot open a page', () => {
   const fake = createFakeSlots([FOOTER_SEAT])
   const layout = fakeLayout()

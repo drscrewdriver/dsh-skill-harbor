@@ -1,8 +1,7 @@
 # @bdd-source: src/client/mount.js
 # @bdd-anchor: HarborPanel
 # @bdd-anchor: HarborSettingsSection
-# @bdd-anchor: HarborSettingsIcon
-# @bdd-hash: 56db3d57b38b
+# @bdd-hash: 793c075d9f7b
 
 Feature: client/mount
   作为本仓维护者
@@ -11,7 +10,7 @@ Feature: client/mount
 
   Scenario: 【现状】client/mount 的导出面与锚点一致
     Given 源码文件 "src/client/mount.js" 存在于当前工作树
-    And 其导出面包含 `HarborPanel`、`HarborSettingsSection`、`HarborSettingsIcon`
+    And 其导出面包含 `HarborPanel`、`HarborSettingsSection`
     When 运行本仓门禁测试（含 bdd-anchors 核对）
     Then 镜像 bdd/client/mount.feature 的锚点与源码导出一一对应
 

@@ -13,7 +13,8 @@
 import { React } from './client/react.js'
 import { createPanel } from './client/panel.js'
 import { LOCALES, LOCALE_IDS } from './client/locales.js'
-import { HarborPanel, HarborSettingsSection, HarborSettingsIcon } from './client/mount.js'
+import { HarborPanel, HarborSettingsSection } from './client/mount.js'
+import { HarborRowIcon, HarborSettingsIcon } from './client/row-icon.js'
 import { createSeatShell, installSeat } from './client/seat.js'
 import { detectLang } from './client/lang.js'
 import { report } from './client/diag.js'
@@ -120,8 +121,13 @@ function apply(ctx) {
     // ---- 0.9.60：侧栏席位（入口首次可见）----
     // 宿主同时给 `main` + `sidebar.panellist` 才注册整页 + 侧栏行；只有 footer 的老线
     // 退成单按钮；都没有就什么都不注册（注册进不存在的槽 = 永不渲染的账本记录）。
+    // ⚠️ `sidebar.panellist` 是**行图标**的 list（16/18px，宿主 PanelIcon.tsx）：
+    // 面板本体只进 `main`，行里只放 `HarborRowIcon`——否则整块面板被塞进侧栏那一行。
     try {
-      const seat = installSeat(ctx, { render: () => React.createElement(HarborSeat) })
+      const seat = installSeat(ctx, {
+        render: () => React.createElement(HarborSeat),
+        renderRow: (props) => React.createElement(HarborRowIcon, props),
+      })
       disposers.push(() => seat.dispose())
       report('seat:installed', { hasSlots: true, extra: { kind: seat.kind } })
     } catch (error) {

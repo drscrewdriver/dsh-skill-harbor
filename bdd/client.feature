@@ -4,7 +4,7 @@
 # @bdd-anchor: apply
 # @bdd-anchor: factory
 # @bdd-anchor: createPanel
-# @bdd-hash: ae4b73493edd
+# @bdd-hash: 1e2808536867
 
 Feature: client
   作为本仓维护者

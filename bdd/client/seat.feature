@@ -5,7 +5,7 @@
 # @bdd-anchor: PANEL_ID
 # @bdd-anchor: ROW_DEFAULT_ORDER
 # @bdd-anchor: rowLabel
-# @bdd-hash: 3912b064f51b
+# @bdd-hash: 379cd9780a81
 
 Feature: client/seat
   作为本仓维护者

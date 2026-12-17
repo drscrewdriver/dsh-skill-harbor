@@ -23,6 +23,11 @@ function makeHarness() {
   writeFileSync(join(skillsDir, 'demo', 'SKILL.md'), '---\nname: demo\ndescription: Demo skill\n---\nbody\n', 'utf8')
 
   const home = mkdtempSync(join(tmpdir(), 'harbor-int-home-'))
+  // Keep the harness hermetic: route-mount seeds default market sources only when
+  // sources.json is absent, and the catalog would then reach GitHub from a unit test.
+  const dshHome = join(home, '.dsh')
+  mkdirSync(join(dshHome, 'skill-harbor'), { recursive: true })
+  writeFileSync(join(dshHome, 'skill-harbor', 'sources.json'), '[]\n', 'utf8')
 
   /** 收集注册的路由：{ path, handler } */
   const routes = new Map()
@@ -46,7 +51,7 @@ function makeHarness() {
 
   const config = {
     cwd: projectRoot,
-    dshHome: join(home, '.dsh'),
+    dshHome,
     agentsHome: join(home, '.agents'),
   }
 
