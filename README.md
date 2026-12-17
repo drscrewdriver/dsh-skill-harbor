@@ -6,7 +6,7 @@ DSH 技能管理面板插件：**技能发现 / 遮蔽判定 / 审计 / 拖入�
 
 语言：[中文](./README.md) · [English](#english-summary)
 
-> 当前 npm latest 为 `0.9.76`（rc 通道 `0.9.76-rc.1`），逐切片记录见 [CHANGELOG](CHANGELOG.md)。证据层、管理面、预算/审计、禁用语义（`.disabled/` 隔离）、拖入地址安装（link/copy）、统筹 Vault 收编均已落；市场线已可**预览 / 安装 / 检查更新 / 按台账卸载**（两段式 preview→apply，远程安装带进度与取消）；面板自 `0.9.71` 起为一整页五页签，`0.9.72`–`0.9.76` 补齐窄屏、引导、提示与键盘导航。
+> 当前 npm latest 为 `0.9.93`（rc 通道 `0.9.93-rc.1`），逐切片记录见 [CHANGELOG](CHANGELOG.md)。证据层、管理面、预算/审计、禁用语义（`.disabled/` 隔离）、拖入地址安装（link/copy）、统筹 Vault 收编均已落；市场线已可**预览 / 安装 / 检查更新 / 按台账卸载**（两段式 preview→apply，远程安装带进度与取消）；面板自 `0.9.71` 起为一整页五页签，`0.9.72`–`0.9.76` 补齐窄屏、引导、提示与键盘导航；`0.9.80`–`0.9.93` 落地设计系统 v2（令牌/原语/卡片/行/状态/头部/抽屉 + 市场/已安装/矩阵/诊断条皮肤 + 动效/暗色对等/图标集）。
 
 ## 安装
 
@@ -71,11 +71,14 @@ DSH skills-harbor plugin: one page with five tabs (overview / market / installed
 - Page: `src/client/page.js` assembles shell, tabs, list, drawer and status bar from the smaller modules shipped in `0.9.60`–`0.9.76`.
 - Copy: ten UI languages live in `src/client/locales.js` (`zh, en, ja, ko, fr, de, it, ru, es, pt`); missing keys fall back to the key itself and never throw.
 - Releases: one source file = one BDD mirror = one version slice; `scripts/bdd-ladder.json` is the only mapping, and `npm test` also checks that ladder against `CHANGELOG.md`.
+- Visual v2: design tokens/primitives/card/row/states/header/drawer (`0.9.80`–`0.9.86`) plus market/installed/vault/status skins, unified motion, dark parity and icon set (`0.9.87`–`0.9.93`); six visual-v2 screenshots live in `docs/screenshots/visual-v2/`.
 
 
 ## 视觉留档（真宿主截图）
 
 以下四张取自 farm 真宿主（DSH `0.3.0-rc.2`）安装 `dsh-skill-harbor@0.9.78` 后的实际渲染：
+
+visual-v2 六张（亮/暗 × 市场/列表/详情）位于 `docs/screenshots/visual-v2/`：`market-light.png`、`market-dark.png`、`list-light.png`、`list-dark.png`、`detail-light.png`、`detail-dark.png`。
 
 | 场景 | 取法 | 文件 |
 | --- | --- | --- |
