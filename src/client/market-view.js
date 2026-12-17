@@ -29,14 +29,14 @@ export const MARKET_VIEW_CLASS = {
 
 const INSTALL_PHASES = ['idle', 'running', 'done', 'failed', 'cancelled']
 
-function text(value) {
+function marketViewText(value) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
 /** 一个条目的可搜文本：展示名、包名、描述、来源标签。 */
-function haystack(entry) {
+function marketViewHaystack(entry) {
   return [entry?.displayName, entry?.name, entry?.description, entry?.sourceLabel]
-    .map(text)
+    .map(marketViewText)
     .join(' ')
     .toLowerCase()
 }
@@ -47,11 +47,11 @@ function haystack(entry) {
  */
 export function filterEntries(entries, options = {}) {
   const list = Array.isArray(entries) ? entries : []
-  const query = text(options.query).toLowerCase()
-  const source = text(options.source)
+  const query = marketViewText(options.query).toLowerCase()
+  const source = marketViewText(options.source)
   return list.filter(entry => {
-    if (source !== '' && source !== 'all' && text(entry?.sourceId) !== source) return false
-    if (query !== '' && !haystack(entry).includes(query)) return false
+    if (source !== '' && source !== 'all' && marketViewText(entry?.sourceId) !== source) return false
+    if (query !== '' && !marketViewHaystack(entry).includes(query)) return false
     return true
   })
 }
@@ -59,8 +59,8 @@ export function filterEntries(entries, options = {}) {
 /** 一张卡片的模型：名称、副标题、描述、徽章、安装标记。 */
 export function cardModel(entry) {
   const badges = []
-  const verdict = text(entry?.auditVerdict)
-  if (verdict !== '') badges.push({ tone: verdictTone(verdict), text: verdict })
+  const verdict = marketViewText(entry?.auditVerdict)
+  if (verdict !== '') badges.push({ tone: marketViewVerdictTone(verdict), text: verdict })
   if (entry?.nameValid === false) badges.push({ tone: 'unknown', text: 'name!' })
   if (typeof entry?.multiSource === 'number' && entry.multiSource > 1) {
     badges.push({ tone: 'plain', text: `×${entry.multiSource}` })
@@ -69,18 +69,30 @@ export function cardModel(entry) {
   const installed = entry?.installed ? (entry.installed.stale === true ? 'stale' : 'fresh') : 'no'
   if (installed === 'fresh') badges.push({ tone: 'ok', text: 'installed' })
   else if (installed === 'stale') badges.push({ tone: 'warn', text: 'update' })
+  const version = marketViewText(entry?.version)
+  const license = marketViewText(entry?.license)
+  const source = marketViewText(entry?.source)
+  const sourceLabel = marketViewText(entry?.sourceLabel)
+  const pkgName = marketViewText(entry?.name)
+  const metaParts = [pkgName && sourceLabel ? `${pkgName} @ ${sourceLabel}` : (pkgName || sourceLabel)]
+  if (version !== '') metaParts.push(version)
+  if (license !== '') metaParts.push(license)
+  if (source !== '' && source !== sourceLabel) metaParts.push(source)
   return {
-    id: text(entry?.id) || text(entry?.name),
-    name: text(entry?.displayName) || text(entry?.name),
-    meta: [text(entry?.name), text(entry?.sourceLabel)].filter(Boolean).join(' @ '),
-    desc: text(entry?.description),
+    id: marketViewText(entry?.id) || pkgName,
+    name: marketViewText(entry?.displayName) || pkgName,
+    meta: metaParts.filter(Boolean).join(' · '),
+    desc: marketViewText(entry?.description),
+    version,
+    license,
+    source,
     badges,
     installed,
     installable: installed === 'no',
   }
 }
 
-function verdictTone(verdict) {
+function marketViewVerdictTone(verdict) {
   const word = verdict.toLowerCase()
   if (word === 'allow' || word === 'ok' || word === 'pass') return 'ok'
   if (word === 'review' || word === 'warn') return 'warn'
@@ -100,6 +112,7 @@ export function gridModel(state = {}) {
     cards,
     empty: total === 0,
     filteredEmpty: filtered,
+    kind: total === 0 ? 'empty' : filtered ? 'filtered-empty' : 'ready',
     emptyText: filtered ? '没有匹配的技能' : '市场目录为空',
   }
 }
@@ -113,7 +126,7 @@ export function installPhase(job) {
   if (job === null || job === undefined) {
     return { phase: 'idle', ratio: 0, label: '', keepForm: false }
   }
-  const raw = text(job.state ?? job.phase ?? job.status).toLowerCase()
+  const raw = marketViewText(job.state ?? job.phase ?? job.status).toLowerCase()
   const phase = INSTALL_PHASES.includes(raw) ? raw : (job.done === true ? 'done' : (job.failed === true ? 'failed' : 'unknown'))
   const num = typeof job.progress === 'number' && Number.isFinite(job.progress) ? job.progress : 0
   const ratio = Math.min(1, Math.max(0, num))
@@ -129,7 +142,7 @@ export function installPhase(job) {
   }
 }
 
-function mk(doc, tag, props = {}, ...children) {
+function marketViewMk(doc, tag, props = {}, ...children) {
   const el = doc.createElement(tag)
   for (const [key, value] of Object.entries(props)) {
     if (value === undefined || value === null || value === false) continue
@@ -146,23 +159,23 @@ function mk(doc, tag, props = {}, ...children) {
 export function renderMarketGrid(doc, model, handlers = {}) {
   const cards = Array.isArray(model?.cards) ? model.cards : []
   if (cards.length === 0) {
-    return mk(doc, 'div', { className: MARKET_VIEW_CLASS.empty, 'data-state': 'empty', text: text(model?.emptyText) || '市场目录为空' })
+    return marketViewMk(doc, 'div', { className: MARKET_VIEW_CLASS.empty, 'data-state': 'empty', text: marketViewText(model?.emptyText) || '市场目录为空' })
   }
-  const grid = mk(doc, 'div', { className: MARKET_VIEW_CLASS.grid })
+  const grid = marketViewMk(doc, 'div', { className: MARKET_VIEW_CLASS.grid })
   for (const card of cards) {
-    const badges = mk(doc, 'div', { className: MARKET_VIEW_CLASS.badges },
-      card.badges.map(b => mk(doc, 'span', { className: `dshh-state dshh-state-${b.tone}`, text: b.text })))
-    const install = mk(doc, 'button', {
+    const badges = marketViewMk(doc, 'div', { className: MARKET_VIEW_CLASS.badges },
+      card.badges.map(b => marketViewMk(doc, 'span', { className: `dshh-state dshh-state-${b.tone}`, text: b.text })))
+    const install = marketViewMk(doc, 'button', {
       className: 'dshh-btn dshh-btn-primary',
       text: card.installable ? '预览安装' : '已安装',
       disabled: card.installable ? undefined : 'disabled',
       'data-installable': card.installable ? 'true' : 'false',
       onClick: () => { handlers.preview?.(card.id) },
     })
-    grid.appendChild(mk(doc, 'div', { className: MARKET_VIEW_CLASS.card, 'data-id': card.id },
-      mk(doc, 'strong', { className: MARKET_VIEW_CLASS.name, text: card.name }),
-      mk(doc, 'span', { className: MARKET_VIEW_CLASS.meta, text: card.meta }),
-      mk(doc, 'p', { className: MARKET_VIEW_CLASS.desc, text: card.desc }),
+    grid.appendChild(marketViewMk(doc, 'div', { className: MARKET_VIEW_CLASS.card, 'data-id': card.id },
+      marketViewMk(doc, 'strong', { className: MARKET_VIEW_CLASS.name, text: card.name }),
+      marketViewMk(doc, 'span', { className: MARKET_VIEW_CLASS.meta, text: card.meta }),
+      marketViewMk(doc, 'p', { className: MARKET_VIEW_CLASS.desc, text: card.desc }),
       badges,
       install))
   }
@@ -171,11 +184,11 @@ export function renderMarketGrid(doc, model, handlers = {}) {
 
 /** 进度条 DOM：phase 落 data-phase，比例落宽度，失败时带重试按钮。 */
 export function renderInstallProgress(doc, phase, handlers = {}) {
-  const box = mk(doc, 'div', { className: MARKET_VIEW_CLASS.progress, 'data-phase': phase.phase })
-  box.appendChild(mk(doc, 'div', { className: MARKET_VIEW_CLASS.bar, role: 'progressbar', 'aria-valuenow': String(Math.round(phase.ratio * 100)), 'aria-valuemin': '0', 'aria-valuemax': '100', style: `width:${Math.round(phase.ratio * 100)}%` }))
-  box.appendChild(mk(doc, 'span', { className: MARKET_VIEW_CLASS.phase, text: phase.label }))
+  const box = marketViewMk(doc, 'div', { className: MARKET_VIEW_CLASS.progress, 'data-phase': phase.phase })
+  box.appendChild(marketViewMk(doc, 'div', { className: MARKET_VIEW_CLASS.bar, role: 'progressbar', 'aria-valuenow': String(Math.round(phase.ratio * 100)), 'aria-valuemin': '0', 'aria-valuemax': '100', style: `width:${Math.round(phase.ratio * 100)}%` }))
+  box.appendChild(marketViewMk(doc, 'span', { className: MARKET_VIEW_CLASS.phase, text: phase.label }))
   if (phase.retryable) {
-    box.appendChild(mk(doc, 'button', { className: 'dshh-btn', text: '重试', onClick: () => { handlers.retry?.() } }))
+    box.appendChild(marketViewMk(doc, 'button', { className: 'dshh-btn', text: '重试', onClick: () => { handlers.retry?.() } }))
   }
   return box
 }

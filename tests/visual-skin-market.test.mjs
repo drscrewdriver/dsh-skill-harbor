@@ -137,6 +137,12 @@ test('visual market: CSS pins grid 3/2/1, 4px progress, 15-600 name and line cla
   assert.ok(css.includes('content:attr(data-letter)'));
   assert.ok(css.includes('transition:width 200ms'));
   assert.ok(css.includes('@media (prefers-reduced-motion:reduce)'));
+  assert.ok(css.includes(`.${SKIN_MARKET.actions}`) && css.includes('margin-top:auto'));
+  assert.ok(css.includes(`.${SKIN_MARKET.detail}:focus-visible`));
+  assert.ok(css.includes(`.${SKIN_MARKET.state}{grid-column:1/-1`));
+  assert.ok(css.includes(`.${SKIN_MARKET.skeleton}{height:132px;min-height:132px;max-height:132px`));
+  assert.ok(css.includes(`.${SKIN_MARKET.root} .dshh-market-installs > .dshh-dup-heading{grid-column:1/-1}`));
+  assert.ok(!css.includes(`.${SKIN_MARKET.card}::before`), 'new cards render their own letter span, not a second pseudo letter');
   assert.doesNotThrow(() => assertNoRawColor(css));
   assert.ok(MARKET_SKIN_CSS.includes('dshh_v2_market'));
 });

@@ -11,7 +11,9 @@
  * warn 档需二次确认：**自绘两步按钮**（第一次点击只上膛），不用 `window.confirm`——宿主 webview 里
  * 原生弹窗要么被屏蔽要么阻塞整个 UI，且拿不到多语文案。
  */
-import { SKIN_MARKET, categoryChips, injectSkinMarketStyles, letterOf, renderCategoryRow, renderMarketHeader, sortEntries } from './visual/skin-market.js'
+import { SKIN_MARKET, categoryChips, injectSkinMarketStyles, letterOf, marketViewState, renderCategoryRow, renderMarketHeader, sortEntries } from './visual/skin-market.js'
+import { marketCards } from './market-cards.js'
+import { gridModel } from './market-view.js'
 
 export function createMarketSection(options = {}) {
   const api = options.api
@@ -64,7 +66,7 @@ export function createMarketSection(options = {}) {
   const chipBox = mk('div', { className: 'dshh_v2_market_chip_box' })
   const previewBox = mk('div', { className: 'dshh-mkt-preview-wrap' })
   const listBox = mk('div', { className: 'dshh-market-list' })
-  const installsBox = mk('div', { className: 'dshh-market-installs' })
+  const installsBox = mk('div', { className: 'dshh-market-installs ' + SKIN_MARKET.grid })
   const detailBox = mk('div', { className: 'dshh-market-detail' })
 
   const search = mk('input', {
@@ -165,72 +167,47 @@ export function createMarketSection(options = {}) {
   }
 
   function renderList() {
-    if (state.loading) {
-      listBox.replaceChildren(mk('div', { className: 'dshh-empty', text: t.loading || '…' }))
+    const entryFor = (id) => state.entries.find((entry) => String(entry.id ?? entry.name) === String(id))
+    const handlers = {
+      previewLabel: t.marketPreviewInstall || t.marketPreview || 'preview',
+      detailLabel: t.marketDetails || 'details',
+      retryLabel: t.marketRetry || 'retry',
+      refreshLabel: t.marketRefresh || 'refresh',
+      addSourceLabel: t.marketAddSource || 'add source',
+      installedHint: t.marketInstallSoon || '',
+      badgeLabel: (text) => {
+        if (text === 'name!') return t.marketNameInvalid || text
+        if (text === 'installed') return t.marketInstalled || text
+        if (text === 'update') return t.marketStale || text
+        return text
+      },
+      busy: state.previewLoading === true || state.applying === true,
+      jobFor: (id) => {
+        const previewEntry = state.preview?.entry
+        const previewId = previewEntry === undefined ? '' : String(previewEntry.id ?? previewEntry.name)
+        if (String(id) !== previewId) return null
+        if (state.job !== null) {
+          const done = Number(state.job?.progress?.done ?? 0)
+          const total = Number(state.job?.progress?.total ?? 0)
+          return { state: state.job.state, progress: total > 0 ? done / total : 0 }
+        }
+        if (state.previewLoading === true) return { state: 'running', progress: 0 }
+        return null
+      },
+      detail: (id) => { const entry = entryFor(id); if (entry !== undefined) return openDetail(entry) },
+      preview: (id) => { const entry = entryFor(id); if (entry !== undefined) return openPreview(entry) },
+      onRetry: () => { void load() },
+      onRefresh: () => { void load({ refresh: true }) },
+      onAddSource: typeof options.onAddSource === 'function' ? options.onAddSource : undefined,
+    }
+    const kind = marketViewState({ entries: state.entries, loading: state.loading, error: state.error })
+    if (kind !== 'ready') {
+      const emptyMessage = kind === 'empty' ? `${t.marketEmpty || '—'} ${t.marketEmptyHint || ''}`.trim() : undefined
+      listBox.replaceChildren(marketCards.renderMarketState(doc, kind, { ...handlers, error: state.error ?? undefined, message: emptyMessage }))
       return
     }
-    if (state.error !== null) {
-      listBox.replaceChildren(mk('div', { className: 'dshh-empty', text: state.error }))
-      return
-    }
-    if (state.entries.length === 0) {
-      listBox.replaceChildren(mk('div', { className: 'dshh-empty', text: t.marketEmpty || '—' }))
-      return
-    }
-
-    const ordered = state.sortKey === '' ? state.entries : sortEntries(state.entries, state.sortKey, state.direction)
-    const rows = ordered.map(entry => {
-      const badges = [
-        mk('span', {
-          className: `dshh-state dshh-state-${verdictClass(entry.auditVerdict)}`,
-          text: entry.auditVerdict,
-        }),
-      ]
-      if (entry.nameValid === false) {
-        badges.push(mk('span', { className: 'dshh-state dshh-state-unknown', text: t.marketNameInvalid || 'name!' }))
-      }
-      if (entry.multiSource > 1) {
-        badges.push(mk('span', { className: 'dshh-state', text: `×${entry.multiSource}` }))
-      }
-      if (typeof entry.bytes === 'number') {
-        badges.push(mk('span', { className: 'dshh-state', text: `${Math.ceil(entry.bytes / 1024)}KB` }))
-      }
-
-      if (entry.installed && entry.installed.stale !== true) {
-        badges.push(mk('span', { className: 'dshh-state dshh-state-ok', text: t.marketInstalled || 'installed' }))
-      } else if (entry.installed) {
-        badges.push(mk('span', { className: 'dshh-state dshh-state-warn', text: t.marketStale || 'update' }))
-      }
-
-      const row = mk('div', { className: 'dshh-market-row', 'data-letter': letterOf(entry) }, [
-        mk('div', { className: 'dshh-market-name' }, [
-          mk('strong', { text: entry.displayName || entry.name }),
-          mk('span', { className: 'dshh-dup-meta', text: ` ${entry.name} @ ${entry.sourceLabel}` }),
-        ]),
-        mk('div', { className: 'dshh-market-badges' }, badges),
-        mk('div', { className: 'dshh-market-desc', text: entry.description || '' }),
-        mk('button', {
-          className: 'dshh-btn',
-          text: t.marketDetails || 'details',
-          onClick: () => openDetail(entry),
-        }),
-        (doc ?? (typeof document !== 'undefined' ? document : null))?.createTextNode?.(' ') ?? mk('span', { text: ' ' }),
-        mk('button', {
-          // 预览零写盘：点了只会出卡片，不会静静装东西
-          className: 'dshh-btn dshh-btn-primary',
-          text: t.marketPreview || 'preview',
-          // 台账命中的条目先锁住：同名重装必定 409，而「更新」是 rc.2 的事
-          disabled: Boolean(entry.installed) || state.previewLoading === true,
-          title: entry.installed ? (t.marketInstallSoon || '') : '',
-          onClick: () => openPreview(entry),
-        }),
-        mk('div', { className: SKIN_MARKET.progress }, [
-          mk('div', { className: SKIN_MARKET.bar, 'data-role': 'progress-bar', style: 'width:0%' }),
-        ]),
-      ])
-      return row
-    })
-    listBox.replaceChildren(...rows)
+    const model = gridModel({ entries: state.entries, query: state.query, source: state.source })
+    listBox.replaceChildren(marketCards.renderMarketCards(doc, model, handlers))
   }
 
   /** 拉预览（不写盘）。失败也卡片化展示，拦掉不说清是假闸。 */
@@ -443,20 +420,21 @@ export function createMarketSection(options = {}) {
   
   function renderInstalls() {
     const head = mk('div', { className: 'dshh-dup-heading', text: t.marketInstalledTitle || 'installed' })
+    const stateClass = `${SKIN_MARKET.empty} ${SKIN_MARKET.state}`
     if (state.installsLoading) {
-      installsBox.replaceChildren(head, mk('div', { className: 'dshh-empty', text: t.loading || '…' }))
+      installsBox.replaceChildren(head, mk('div', { className: stateClass, text: t.loading || '…' }))
       return
     }
     if (state.installsError !== null) {
-      installsBox.replaceChildren(head, mk('div', { className: 'dshh-empty', text: state.installsError }))
+      installsBox.replaceChildren(head, mk('div', { className: stateClass, text: state.installsError }))
       return
     }
     if (state.installs.length === 0) {
-      installsBox.replaceChildren(head, mk('div', { className: 'dshh-empty', text: t.marketNoInstalls || '—' }))
+      installsBox.replaceChildren(head, mk('div', { className: stateClass, text: t.marketNoInstalls || '—' }))
       return
     }
-  
-    const rows = state.installs.map(record => {
+
+    const cards = state.installs.map(record => {
       const name = String(record.name ?? '')
       const shown = record.displayName || name
       const upd = state.updates[name.toLowerCase()]
@@ -466,34 +444,32 @@ export function createMarketSection(options = {}) {
       if (upd?.stale === true) badges.push(mk('span', { className: 'dshh-state dshh-state-warn', text: `${t.marketStaleTo || 'update'} → ${String(upd.latestSha ?? '').slice(0, 8)}` }))
       else if (upd !== undefined && upd.stale === false) badges.push(mk('span', { className: 'dshh-state dshh-state-ok', text: 'latest' }))
       else if (upd?.error !== undefined) badges.push(mk('span', { className: 'dshh-state dshh-state-unknown', text: upd.error }))
-  
+
       const armed = state.armedUninstall === name
-      const actions = mk('div', { className: 'dshh-mkt-actions' }, [
+      const actions = mk('div', { className: `${SKIN_MARKET.actions} dshh-mkt-actions` }, [
         mk('button', {
           className: `dshh-btn ${armed ? 'dshh-btn-primary' : ''}`.trim(),
-          // 上膛态必须说「确认卸载」：复用 marketConfirmYes（「确认安装」）会把一个删除动作
-          // 标成安装，真机 GUI 才看出来（单测当初恰好把这句钉进了断言）
           text: armed ? (t.marketUninstallYes || 'confirm removal') : (t.marketUninstall || 'uninstall'),
           title: armed ? (t.marketUninstallArm || '') : '',
           onClick: () => uninstallOne(record),
         }),
         state.message !== null && armed === false ? mk('span', { className: 'dshh-drop-msg', text: state.message }) : mk('span', {}),
       ])
-  
-      return mk('div', { className: 'dshh-market-row' }, [
+      const letterText = letterOf({ displayName: shown, name })
+      const meta = ' ' + [shown === name ? null : name, `@ ${record.sourceLabel || record.sourceId || ''}`, `· ${record.targetRoot ?? ''}`].filter(x => x !== null).join(' ')
+      return mk('div', { className: `${SKIN_MARKET.card} dshh-market-installed-card`, 'data-id': name, 'data-letter': letterText }, [
+        mk('span', { className: SKIN_MARKET.letter, 'aria-hidden': 'true', text: letterText }),
         mk('div', { className: 'dshh-market-name' }, [
           mk('strong', { text: shown }),
-          // 台账里 displayName 常常就等于 name（仓库目录名即技能名），重复显示会读成
-          // 「algorithmic-art algorithmic-art @ …」；同名时只留一份
-          mk('span', { className: 'dshh-dup-meta', text: ' ' + [shown === name ? null : name, `@ ${record.sourceLabel || record.sourceId || ''}`, `· ${record.targetRoot ?? ''}`].filter(x => x !== null).join(' ') }),
+          mk('span', { className: 'dshh-dup-meta', text: meta }),
         ]),
-        mk('div', { className: 'dshh-market-badges' }, badges),
+        mk('div', { className: `${SKIN_MARKET.badges} dshh-market-badges` }, badges),
         actions,
       ])
     })
-    installsBox.replaceChildren(head, ...rows)
+    installsBox.replaceChildren(head, ...cards)
   }
-  
+
   /** 卸载同样两步（默认不 force：被改过的文件后端会自己留着）。 */
   async function uninstallOne(record) {
     const name = String(record.name ?? '')

@@ -5,7 +5,7 @@
 # @bdd-anchor: MARKET_SORTS
 # @bdd-anchor: marketViewState
 # @bdd-anchor: clampProgress
-# @bdd-hash: fd6abd47eec1
+# @bdd-hash: 8faa036bf699
 
 Feature: client/visual/skin-market
   作为本仓维护者

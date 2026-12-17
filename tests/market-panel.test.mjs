@@ -71,6 +71,20 @@ function findCall(h, kind) {
   return h.calls.filter(c => c && (kind === 'catalog' ? 'q' in c : c.kind === kind))
 }
 
+function nodes(root, out = []) {
+  if (root === null || root === undefined || typeof root !== 'object') return out
+  out.push(root)
+  for (const child of root.children ?? []) nodes(child, out)
+  return out
+}
+function hasClass(node, cls) { return String(node.className ?? '').split(/\s+/).includes(cls) }
+function actionOf(root, action) { return nodes(root).find(n => n.attrs?.['data-action'] === action) }
+function listOf(h) { return h.section.node.children.find(n => n.className === 'dshh-market-list') }
+function cardInList(h) { return nodes(listOf(h)).find(n => hasClass(n, 'dshh_v2_market_card')) }
+function previewBtn(h) { return actionOf(cardInList(h), 'market-card-preview') }
+function installsBoxOf(h) { return h.section.node.children.find(n => hasClass(n, 'dshh-market-installs')) }
+function installedCard(h) { return nodes(installsBoxOf(h)).find(n => hasClass(n, 'dshh-market-installed-card')) }
+
 /** 面板的按钮回调就是 promise（单测里等完整条链，不靠微任务数量赌）。 */
 async function click(node) {
   await node.listeners.click()
@@ -95,30 +109,58 @@ test('失败不白屏：error 渲染进列表区，状态保持非 loading', asy
   const h = harness(null)
   h.api.marketCatalog = async () => { throw new Error('boom') }
   await h.section.load()
-  const list = h.section.node.children.find(n => n.className === 'dshh-market-list')
-  assert.equal(list.children[0].className, 'dshh-empty')
-  assert.equal(list.children[0].textContent, 'boom')
+  const list = listOf(h)
+  assert.equal(list.children[0].attrs['data-state'], 'error')
+  assert.ok(nodes(list.children[0]).some(n => String(n.textContent ?? '').includes('boom')))
+  assert.ok(actionOf(list.children[0], 'market-retry'), '错误态必须给可重试按钮')
   assert.equal(h.section.state.loading, false)
 })
 
 test('空目录走空态文案（不是把旧列表留着）', async () => {
   const h = harness({ entries: [], sources: [], rejected: [], takenAt: 1 })
   await h.section.load()
-  const list = h.section.node.children.find(n => n.className === 'dshh-market-list')
-  assert.equal(list.children[0].className, 'dshh-empty')
-  assert.equal(list.children[0].textContent, dict('zh').marketEmpty)
+  const list = listOf(h)
+  assert.equal(list.children[0].attrs['data-state'], 'empty')
+  assert.ok(nodes(list.children[0]).some(n => String(n.textContent ?? '').includes(dict('zh').marketEmpty)))
+  assert.ok(nodes(list.children[0]).some(n => String(n.textContent ?? '').includes(dict('zh').marketEmptyHint)))
+  assert.ok(actionOf(list.children[0], 'market-empty-refresh'), '空态必须给刷新入口')
+})
+
+test('加载态先渲染 6 张同高骨架卡，目录到达后再换成真实卡片', async () => {
+  const h = harness(OK_PAYLOAD)
+  let release
+  h.api.marketCatalog = () => new Promise((resolve) => { release = resolve })
+  const pending = h.section.load()
+  const list = listOf(h)
+  const root = list.children[0]
+  assert.equal(root.attrs['data-state'], 'loading')
+  const skeletons = nodes(root).filter(n => n.attrs?.['data-skeleton'] === 'card')
+  assert.equal(skeletons.length, 6)
+  assert.ok(skeletons.every(n => hasClass(n, 'dshh_v2_market_card') && hasClass(n, 'dshh_v2_market_skeleton')))
+  release(OK_PAYLOAD)
+  await pending
+  assert.ok(hasClass(cardInList(h), 'dshh_v2_market_card'))
+})
+
+test('空态补充「添加源」入口并回调', async () => {
+  const seen = []
+  const h = harness({ entries: [], sources: [], rejected: [], takenAt: 1 }, { onAddSource: () => seen.push('add-source') })
+  await h.section.load()
+  const add = actionOf(listOf(h).children[0], 'market-empty-add-source')
+  assert.ok(add, '空态给出添加源入口')
+  add.listeners.click()
+  assert.deepEqual(seen, ['add-source'])
 })
 
 test('名称不合规的条目带「名称不合规」徽章；预览按钮可点（真接口在 rc.1）', async () => {
   const bad = { ...ENTRY, name: '文章转PPT底稿', nameValid: false, slug: 'ppt', auditVerdict: 'fail' }
   const h = harness({ entries: [bad], sources: [], rejected: [], takenAt: 1 })
   await h.section.load()
-  const list = h.section.node.children.find(n => n.className === 'dshh-market-list')
-  const row = list.children[0]
-  const badges = row.children.find(n => n.className === 'dshh-market-badges')
+  const row = cardInList(h)
+  const badges = nodes(row).find(n => hasClass(n, 'dshh_v2_market_badges'))
   assert.ok(badges.children.some(n => n.textContent === dict('zh').marketNameInvalid), '应标名称不合规')
   assert.ok(badges.children.some(n => n.textContent === 'fail'), '审计档位原样透出')
-  const preview = row.children.filter(n => n.tagName === 'button').pop()
+  const preview = previewBtn(h)
   assert.equal(preview.attrs.disabled, undefined, 'rc.1 起预览按钮可点（预览本身零写盘）')
 })
 
@@ -126,11 +168,10 @@ test('台账命中的条目：进不了预览（同名重装只会 409），带�
   const hit = { ...ENTRY, installed: { mode: 'copy', targetRoot: 'user-dsh', stale: false, at: 1 } }
   const h = harness({ entries: [hit], sources: [], rejected: [], takenAt: 1 })
   await h.section.load()
-  const list = h.section.node.children.find(n => n.className === 'dshh-market-list')
-  const badges = list.children[0].children.find(n => n.className === 'dshh-market-badges')
+  const badges = nodes(cardInList(h)).find(n => hasClass(n, 'dshh_v2_market_badges'))
   assert.ok(badges.children.some(n => n.textContent === dict('zh').marketInstalled))
-  const preview = list.children[0].children.filter(n => n.tagName === 'button').pop()
-  assert.equal(preview.attrs.disabled, true)
+  const preview = previewBtn(h)
+  assert.equal(preview.attrs.disabled, 'disabled')
   assert.equal(preview.attrs.title, dict('zh').marketInstallSoon, '锁住得说清为什么锁')
 })
 
@@ -138,18 +179,16 @@ test('可更新条目（sha 已变）：只打「可更新」徽章，安装依�
   const stale = { ...ENTRY, installed: { mode: 'copy', targetRoot: 'user-dsh', stale: true, at: 1 } }
   const h = harness({ entries: [stale], sources: [], rejected: [], takenAt: 1 })
   await h.section.load()
-  const list = h.section.node.children.find(n => n.className === 'dshh-market-list')
-  const badges = list.children[0].children.find(n => n.className === 'dshh-market-badges')
+  const badges = nodes(cardInList(h)).find(n => hasClass(n, 'dshh_v2_market_badges'))
   assert.ok(badges.children.some(n => n.textContent === dict('zh').marketStale))
-  const preview = list.children[0].children.filter(n => n.tagName === 'button').pop()
-  assert.equal(preview.attrs.disabled, true, '同名已在盘上，预览只会换来 409，不给可点的死路')
+  const preview = previewBtn(h)
+  assert.equal(preview.attrs.disabled, 'disabled', '同名已在盘上，预览只会换来 409，不给可点的死路')
 })
 
 test('详情按钮点击 → 拉 item 并渲染正文与 findings', async () => {
   const h = harness(OK_PAYLOAD)
   await h.section.load()
-  const list = h.section.node.children.find(n => n.className === 'dshh-market-list')
-  const detailBtn = list.children[0].children.filter(n => n.tagName === 'button')[0]
+  const detailBtn = actionOf(cardInList(h), 'market-card-detail')
   assert.ok(detailBtn.listeners.click, '详情按钮必须挂上 click')
   await detailBtn.listeners.click()
 
@@ -159,10 +198,6 @@ test('详情按钮点击 → 拉 item 并渲染正文与 findings', async () => 
 })
 
 // ---------------------------------------------------------------- rc.1 安装预览卡
-function previewBtn(h) {
-  const list = h.section.node.children.find(n => n.className === 'dshh-market-list')
-  return list.children[0].children.filter(n => n.tagName === 'button')[1]
-}
 function previewBox(h) {
   return h.section.node.children.find(n => n.className === 'dshh-mkt-preview-wrap')
 }
@@ -229,23 +264,23 @@ test('台账区：空表给空态文案，有记录渲染 mode 徽章与卸载�
   INSTALLED = []
   const empty = harness(OK_PAYLOAD)
   await empty.section.load()
-  const emptyBox = empty.section.node.children.find(n => n.className === 'dshh-market-installs')
+  const emptyBox = installsBoxOf(empty)
   assert.ok(JSON.stringify(emptyBox).includes(dict('zh').marketNoInstalls), '没装过要说「没有」，不能留白块')
 
   INSTALLED = [{ name: 'foo', displayName: 'Foo', sourceLabel: 'acme/skills', sourceId: 'ab12cd34ef56ab78', mode: 'copy', targetRoot: 'user-dsh', orphan: false, modifiedCount: 0 }]
   const h = harness(OK_PAYLOAD)
   await h.section.load()
-  const box = h.section.node.children.find(n => n.className === 'dshh-market-installs')
+  const box = installsBoxOf(h)
   const json = JSON.stringify(box)
   assert.ok(json.includes('Foo') && json.includes(dict('zh').marketInstalledTitle), '台账区要有标题与条目名')
+  assert.ok(hasClass(installedCard(h), 'dshh_v2_market_card'), '台账条目使用市场卡片')
 
-  const uninstall = box.children[1].children.find(n => n.className === 'dshh-mkt-actions').children.filter(n => n.tagName === 'button')[0]
+  const uninstall = nodes(installedCard(h)).find(n => hasClass(n, 'dshh-mkt-actions')).children.filter(n => n.tagName === 'button')[0]
   await click(uninstall)
   assert.equal(findCall(h, 'uninstall').length, 0, '第一次点击只上膛，不能直接删盘')
   assert.equal(uninstall.textContent, dict('zh').marketUninstall)
 
-  const again = box.children.find(n => n.className === 'dshh-market-row').children
-    .find(n => n.className === 'dshh-mkt-actions').children.filter(n => n.tagName === 'button')[0]
+  const again = nodes(installedCard(h)).find(n => hasClass(n, 'dshh-mkt-actions')).children.filter(n => n.tagName === 'button')[0]
   assert.equal(again.textContent, dict('zh').marketUninstallYes, '上膛后要说「确认卸载」——曾复用 marketConfirmYes 把删除动作标成安装（真机 GUI 发现）')
   await click(again)
   assert.deepEqual(findCall(h, 'uninstall')[0], { kind: 'uninstall', name: 'foo', sourceId: 'ab12cd34ef56ab78' })
@@ -257,19 +292,14 @@ test('台账区：displayName 与 name 同名时行首不重复显示', async ()
   INSTALLED = [{ name: 'algorithmic-art', displayName: 'algorithmic-art', sourceLabel: 'anthropics/skills', sourceId: 'ab12cd34ef56ab78', mode: 'copy', targetRoot: 'user-dsh', orphan: false, modifiedCount: 0 }]
   const h = harness(OK_PAYLOAD)
   await h.section.load()
-  const row = h.section.node.children.find(n => n.className === 'dshh-market-installs').children
-    .find(n => n.className === 'dshh-market-row')
-  const meta = row.children.find(n => n.className === 'dshh-market-name').children
-    .find(n => n.className === 'dshh-dup-meta')
+  const meta = nodes(installedCard(h)).find(n => n.className === 'dshh-dup-meta')
   assert.equal(meta.textContent.split('algorithmic-art').length - 1, 0, `同名不该在 meta 里再念一遍，实读=${meta.textContent}`)
   assert.ok(meta.textContent.includes('@ anthropics/skills') && meta.textContent.includes('· user-dsh'), '来源与落点仍要说全')
 
   INSTALLED = [{ name: 'foo', displayName: 'Foo', sourceLabel: 'acme/skills', sourceId: 'ab12cd34ef56ab78', mode: 'copy', targetRoot: 'user-dsh', orphan: false, modifiedCount: 0 }]
   const h2 = harness(OK_PAYLOAD)
   await h2.section.load()
-  const meta2 = h2.section.node.children.find(n => n.className === 'dshh-market-installs').children
-    .find(n => n.className === 'dshh-market-row').children.find(n => n.className === 'dshh-market-name').children
-    .find(n => n.className === 'dshh-dup-meta')
+  const meta2 = nodes(installedCard(h2)).find(n => n.className === 'dshh-dup-meta')
   assert.ok(meta2.textContent.includes('foo'), '显示名与目录名不同时保留目录名做对照')
   INSTALLED = []
 })
@@ -283,7 +313,7 @@ test('检查更新钮：调 update-check 并把「可更新到 <sha8>」上桌',
   const updateBtn = toolbar.children.filter(n => n.tagName === 'button').pop()
   await updateBtn.listeners.click()
   assert.equal(findCall(h, 'update-check').length, 1)
-  const box = JSON.stringify(h.section.node.children.find(n => n.className === 'dshh-market-installs'))
+  const box = JSON.stringify(installsBoxOf(h))
   assert.ok(box.includes('deadbeef'), '新鲜度要给出目标 sha，不能只说「可更新」')
   assert.equal(updateBtn.attrs.disabled, undefined, '检查完必须重新可点')
   INSTALLED = []

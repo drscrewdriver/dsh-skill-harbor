@@ -69,19 +69,38 @@ test('cardModel carries the badges the old row drew, and the install gate', () =
   assert.equal(gamma.badges.find(b => b.text === 'block')?.tone, 'error')
 })
 
+test('cardModel appends version/license/source to meta only when present', () => {
+  const rich = cardModel({
+    id: 'r', name: 'rich-skill', displayName: 'Rich', sourceLabel: 'Local', sourceId: 's1',
+    description: 'rich card', version: '1.2.3', license: 'MIT', source: 'github', auditVerdict: 'ok',
+  })
+  assert.equal(rich.meta, 'rich-skill @ Local · 1.2.3 · MIT · github')
+  assert.equal(rich.version, '1.2.3')
+  assert.equal(rich.license, 'MIT')
+  assert.equal(rich.source, 'github')
+  const plain = cardModel({ name: 'plain', sourceLabel: 'Local' })
+  assert.equal(plain.meta, 'plain @ Local')
+  assert.equal(plain.version, '')
+  const same = cardModel({ name: 'same', sourceLabel: 'github', source: 'github' })
+  assert.equal(same.meta, 'same @ github', 'source repeated in sourceLabel is not printed twice')
+})
+
 test('gridModel separates an empty catalogue from an empty filter result', () => {
   const empty = gridModel({ entries: [] })
   assert.equal(empty.empty, true)
   assert.equal(empty.filteredEmpty, false)
   assert.equal(empty.emptyText, '市场目录为空')
+  assert.equal(empty.kind, 'empty')
 
   const filtered = gridModel({ entries: ENTRIES, query: 'nothing-matches' })
   assert.equal(filtered.empty, false)
   assert.equal(filtered.filteredEmpty, true)
   assert.equal(filtered.emptyText, '没有匹配的技能')
+  assert.equal(filtered.kind, 'filtered-empty')
 
   const full = gridModel({ entries: ENTRIES, source: 'dir' })
   assert.equal(full.cards.length, 2)
+  assert.equal(full.kind, 'ready')
 })
 
 test('installPhase reads a running job and clamps the ratio', () => {

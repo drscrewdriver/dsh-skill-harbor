@@ -27,6 +27,11 @@ export const SKIN_MARKET = {
   badges: 'dshh_v2_market_badges',
   desc: 'dshh_v2_market_desc',
   install: 'dshh_v2_market_install',
+  actions: 'dshh_v2_market_actions',
+  detail: 'dshh_v2_market_detail',
+  state: 'dshh_v2_market_state',
+  stateText: 'dshh_v2_market_state_text',
+  skeleton: 'dshh_v2_market_skeleton',
   progress: 'dshh_v2_market_progress',
   bar: 'dshh_v2_market_bar',
   empty: 'dshh_v2_market_empty',
@@ -234,7 +239,7 @@ export function marketSkinCss() {
     `transition:background-color ${m.hover} ${m.easing},box-shadow ${m.hover} ${m.easing},border-color ${m.hover} ${m.easing}`,
   ].join(';') + ';');
   add(`.${SKIN_MARKET.root} .dshh-market-row:hover, .${SKIN_MARKET.card}:hover`, `background-color:var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.10));box-shadow:${v.elevation.e1};border-color:var(--dsw-alias-border-l2, rgba(127,127,127,.35))`);
-  add(`.${SKIN_MARKET.root} .dshh-market-row::before, .${SKIN_MARKET.card}::before`, `content:attr(data-letter);box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:${v.radius.md};background:var(--dsw-alias-bg-module-platform, rgba(127,127,127,.10));color:var(--dsw-alias-label-secondary, rgba(127,127,127,.9));font-size:${v.type.md};font-weight:${v.weight.semibold};line-height:${v.line.md}`);
+  add(`.${SKIN_MARKET.root} .dshh-market-row::before`, `content:attr(data-letter);box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:${v.radius.md};background:var(--dsw-alias-bg-module-platform, rgba(127,127,127,.10));color:var(--dsw-alias-label-secondary, rgba(127,127,127,.9));font-size:${v.type.md};font-weight:${v.weight.semibold};line-height:${v.line.md}`);
   add(`.${SKIN_MARKET.letter}`, `box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:${v.radius.md};background:var(--dsw-alias-bg-module-platform, rgba(127,127,127,.10));color:var(--dsw-alias-label-secondary, rgba(127,127,127,.9));font-size:${v.type.md};font-weight:${v.weight.semibold};line-height:${v.line.md}`);
   add(`.${SKIN_MARKET.root} .dshh-market-name strong, .${SKIN_MARKET.name}`, `margin:0;font-size:${v.type.md};font-weight:${v.weight.semibold};line-height:${v.line.md};color:var(--dsw-alias-label-primary, inherit)`);
   add(`.${SKIN_MARKET.meta}`, `font-size:${v.type.sm};line-height:${v.line.sm};color:var(--dsw-alias-label-tertiary, rgba(127,127,127,.8));min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%`);
@@ -242,6 +247,16 @@ export function marketSkinCss() {
   add(`.${SKIN_MARKET.root} .dshh-market-desc, .${SKIN_MARKET.desc}`, `margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:${v.type.base};line-height:${v.line.base};color:var(--dsw-alias-label-secondary, rgba(127,127,127,.9))`);
   add(`.${SKIN_MARKET.install}`, `box-sizing:border-box;height:32px;padding:0 ${v.space[12]};border:1px solid transparent;border-radius:${v.radius.sm};background:var(--dsw-alias-brand-primary, rgba(64,158,255,.92));color:var(--dsw-alias-label-on-color, var(--dsw-alias-bg-base, #fff));font:inherit;font-size:${v.type.sm};font-weight:${v.weight.medium};cursor:pointer;transition:background-color ${m.hover} ${m.easing},opacity ${m.hover} ${m.easing}`);
   add(`.${SKIN_MARKET.install}[disabled]`, 'opacity:.5;cursor:not-allowed');
+  add(`.${SKIN_MARKET.actions}`, `display:flex;align-items:center;gap:${v.space[8]};margin-top:auto;padding-top:${v.space[4]};min-width:0`);
+  add(`.${SKIN_MARKET.detail}`, `box-sizing:border-box;height:32px;padding:0 ${v.space[12]};border:1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.35));border-radius:${v.radius.sm};background:transparent;color:var(--dsw-alias-label-primary, inherit);font:inherit;font-size:${v.type.sm};font-weight:${v.weight.medium};cursor:pointer;transition:background-color ${m.hover} ${m.easing}`);
+  add(`.${SKIN_MARKET.detail}:hover`, 'background-color:var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.10))');
+  add(`.${SKIN_MARKET.detail}:focus-visible`, 'outline:2px solid var(--dsw-focus-ring-color, var(--dsw-alias-brand-primary, rgba(127,127,127,.6)));outline-offset:2px');
+  add(`.${SKIN_MARKET.install}:focus-visible`, 'outline:2px solid var(--dsw-focus-ring-color, var(--dsw-alias-brand-primary, rgba(127,127,127,.6)));outline-offset:2px');
+  add(`.${SKIN_MARKET.state}`, `grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${v.space[8]};min-width:0`);
+  add(`.${SKIN_MARKET.state}[data-state='loading']`, 'align-items:stretch');
+  add(`.${SKIN_MARKET.root} .dshh-market-installs > .dshh-dup-heading`, 'grid-column:1/-1');
+  add(`.${SKIN_MARKET.stateText}`, 'margin:0;text-align:center');
+  add(`.${SKIN_MARKET.skeleton}`, `height:${cardHeight()}px;min-height:${cardHeight()}px;max-height:${cardHeight()}px;background:var(--dsw-alias-bg-module-platform, rgba(127,127,127,.08));pointer-events:none`);
   add(`.${SKIN_MARKET.progress}`, `box-sizing:border-box;width:100%;height:4px;border-radius:${v.radius.pill};background:var(--dsw-alias-bg-module-platform, rgba(127,127,127,.12));overflow:hidden`);
   add(`.${SKIN_MARKET.bar}`, `box-sizing:border-box;height:4px;border-radius:${v.radius.pill};background:var(--dsw-alias-brand-primary, rgba(64,158,255,.92));transition:width ${m.progress} ${m.easing}`);
   add(`.${SKIN_MARKET.root} .dshh-mkt-bar`, `height:4px;border-radius:${v.radius.pill};transition:width ${m.progress} ${m.easing}`);

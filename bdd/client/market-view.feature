@@ -5,7 +5,7 @@
 # @bdd-anchor: gridModel
 # @bdd-anchor: installPhase
 # @bdd-anchor: renderMarketGrid
-# @bdd-hash: ccac3b1efb6a
+# @bdd-hash: edb1796fa860
 
 Feature: client/market-view
   作为本仓维护者

@@ -1,3 +1,12 @@
+## 0.9.94 — 2026-12-17
+
+**技能市场卡片化：卡片网格 3/2/1、骨架/错误/空态三分支与已安装台账卡片化。**
+
+- `src/client/market-cards.js`：`marketCards.renderMarketCards` 用 `gridModel(cardModel(...))` 渲染字母块/名称/meta（含 version/license/source）/徽标/2 行描述/详情+预览安装/4px 进度；`marketCards.renderMarketState` 提供 6 张同高骨架卡、可重试错误、刷新/加源空态。顶层只留 `marketCards` 命名空间避开内联重复闸。
+- 接线：`src/client/market.js` 的 `renderList` 改用卡片与状态分支，已安装台账卡片化；`src/client/market-view.js` 的 `cardModel` 补 version/license/source 到 meta、`gridModel` 增 `kind`；`src/client/visual/skin-market.js` 增 actions/detail/state/skeleton 类；`src/client/locales.js` 10 语新词条。
+- 测试：`tests/market-cards.test.mjs`（9 例）、`tests/market-panel.test.mjs`（更新为新卡片 DOM 并增状态分支 3 例）、`tests/market-view.test.mjs`（meta/kind）、`tests/visual-skin-market.test.mjs`（新类与同高骨架）。
+- B 切片：BDD 镜像 `bdd/client/market-cards.feature` 对应 `src/client/market-cards.js`。
+
 ## 0.9.93-rc.1 — 2026-12-17
 
 - 预发布：BDD 镜像 `bdd/client/visual/icons.feature` 与本切片同 commit；正式版为同构建双发。
