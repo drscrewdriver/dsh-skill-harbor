@@ -25,6 +25,7 @@ import { detectLang } from './lang.js'
 import { LOCALES } from './locales.js'
 import { report } from './diag.js'
 import { startRetry } from './seat-retry.js'
+import { liveService, specReader } from './seat-host.js'
 
 export const MAIN_SEAT = 'main'
 export const ROW_SEAT = 'sidebar.panellist'
@@ -45,11 +46,13 @@ export function rowLabel() {
  * @returns {'page' | 'footer' | 'none'}
  */
 export function seatKindOf(slots) {
-  if (slots === undefined || slots === null || typeof slots.specDynamic !== 'function') return 'none'
-  const hasMain = slots.specDynamic(MAIN_SEAT) !== undefined
-  const hasRow = slots.specDynamic(ROW_SEAT) !== undefined
+  // 形态由 seat-host.js 归一：specDynamic 与 spec 两种线都认（0.3.0-rc.2 只有 spec）
+  const spec = specReader(slots)
+  if (spec === null) return 'none'
+  const hasMain = spec(MAIN_SEAT) !== undefined
+  const hasRow = spec(ROW_SEAT) !== undefined
   if (hasMain && hasRow) return 'page'
-  if (slots.specDynamic(FOOTER_SEAT) !== undefined) return 'footer'
+  if (spec(FOOTER_SEAT) !== undefined) return 'footer'
   return 'none'
 }
 
@@ -133,8 +136,9 @@ export function createSeatShell(React, options = {}) {
 export function installSeat(ctx, options = {}) {
   const id = options.id ?? PANEL_ID
   const order = options.order ?? ROW_DEFAULT_ORDER
-  const slots = options.slots ?? (typeof ctx?.get === 'function' ? ctx.get('slots') : undefined)
-  const layout = options.layout ?? (typeof ctx?.get === 'function' ? ctx.get('layout') : undefined)
+  // 每次判形/开合都重读：slots/layout 可能在 apply() 之后才发布
+  const slotsOf = () => liveService(ctx, options.slots, 'slots')
+  const layoutOf = () => liveService(ctx, options.layout, 'layout')
   const label = options.label ?? rowLabel
   const enabled = options.enabled ?? (() => true)
   const render = options.render ?? (() => null)
@@ -153,7 +157,7 @@ export function installSeat(ctx, options = {}) {
     }
   }
 
-  const mountInto = (seat, meta, local) => {
+  const mountInto = (slots, seat, meta, local) => {
     const inject = slots?.inject
     const register = slots?.register
     if (typeof inject !== 'function' || typeof register !== 'function') return
@@ -165,24 +169,25 @@ export function installSeat(ctx, options = {}) {
     if (typeof off === 'function') local.push(off)
   }
 
-  const mount = (next, local) => {
+  const mount = (slots, next, local) => {
     if (next === 'page') {
-      mountInto(MAIN_SEAT, { name: MAIN_SEAT, key: id, locale: PANEL_ID }, local)
-      mountInto(ROW_SEAT, { name: ROW_SEAT, id, order, label, locale: PANEL_ID }, local)
+      mountInto(slots, MAIN_SEAT, { name: MAIN_SEAT, key: id, locale: PANEL_ID }, local)
+      mountInto(slots, ROW_SEAT, { name: ROW_SEAT, id, order, label, locale: PANEL_ID }, local)
       return
     }
-    mountInto(FOOTER_SEAT, { name: FOOTER_SEAT, id, order, label, locale: PANEL_ID }, local)
+    mountInto(slots, FOOTER_SEAT, { name: FOOTER_SEAT, id, order, label, locale: PANEL_ID }, local)
   }
 
   /** 重读一次形态；返回 true 表示已经没有要等的了。 */
   const applyShape = () => {
+    const slots = slotsOf()
     const next = seatKindOf(slots)
     if (next !== kind) {
       clearMounts()
       kind = next
       if (next === 'page' || next === 'footer') {
         const local = []
-        mount(next, local)
+        mount(slots, next, local)
         teardown = () => {
           while (local.length > 0) {
             const off = local.pop()
@@ -210,10 +215,10 @@ export function installSeat(ctx, options = {}) {
     },
     open() {
       if (kind !== 'page') return false
-      return selectPanel(layout, id)
+      return selectPanel(layoutOf(), id)
     },
     close() {
-      selectPanel(layout, null)
+      selectPanel(layoutOf(), null)
     },
     dispose() {
       retry.stop()

@@ -1,3 +1,16 @@
+## 0.9.78 — 2026-12-17
+
+**席位形态归一：只暴露 `spec(name)` 的宿主线也能挂上面板。**
+
+- `src/client/seat-host.js`：`specReader(slots)` 同时认 `specDynamic` 与 `spec` 两面（0.3.0-rc.2 实测只有 `spec`，旧判形每次都得 `none` → 面板从不注册）；`liveService(ctx, override, name)` 每次调用重读服务句柄，覆盖「服务晚于 apply() 发布」。
+- `src/client/seat.js`：判形与开合都改走 `seat-host.js`（`seatKindOf` 用 `specReader`，`installSeat` 每次重读 `slots`/`layout`）。
+- 测试：`node --test tests/seat-host.test.mjs tests/seat.test.mjs`（4 + 15 例：两种 spec 面、晚到服务重试、dispose 注销）。
+- B 切片：BDD 镜像 `bdd/client/seat-host.feature` 对应 `src/client/seat-host.js`。
+
+## 0.9.78-rc.1 — 2026-12-17
+
+- 预发布：BDD 镜像 `bdd/client/seat-host.feature` 与本切片同 commit；正式版为同构建双发。
+
 ## 0.9.77-rc.1 — 2026-12-17
 
 - 预发布：BDD 镜像 `bdd/client/seat-retry.feature` 与本切片同 commit；正式版为同构建双发。
