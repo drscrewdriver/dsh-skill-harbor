@@ -1,3 +1,7 @@
+## 0.9.101-rc.1 — 2026-12-18
+
+- 预发布：bundle 列表磁贴图标转正（新增 icon.svg + package.json `icon` 字段 + files 收录）；正式版为同构建双发。
+
 ## 0.9.100-rc.1 — 2026-12-18
 
 - 预发布：BDD 镜像 `bdd/client/mount-sheet.feature` 与本切片同 commit；正式版为同构建双发。
