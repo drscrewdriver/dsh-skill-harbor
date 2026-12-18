@@ -105,7 +105,8 @@ export function renderMarketHeader(doc, options = {}) {
   const sort = skinMarketMk(doc, 'select', SKIN_MARKET.sort);
   sort.setAttribute('aria-label', options.sortLabel ?? 'sort');
   for (const key of MARKET_SORTS) {
-    const option = skinMarketMk(doc, 'option', '', key);
+    const label = options.sortLabels?.[key] ?? key;
+    const option = skinMarketMk(doc, 'option', '', label);
     option.setAttribute('value', key);
     if (key === (options.sortKey ?? 'name')) option.setAttribute('selected', 'selected');
     sort.append(option);

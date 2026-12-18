@@ -5,8 +5,8 @@
   "package": "dsh-skill-harbor",
   "baseVersion": "0.9.1",
   "from": "0.9.2",
-  "to": "0.9.97",
-  "totalSlices": 96,
+  "to": "0.9.98",
+  "totalSlices": 97,
   "versionFiles": [
     "package.json",
     "dsh.plugin.json",
@@ -1174,6 +1174,18 @@
       "published": {
         "rc": true,
         "release": true
+      }
+    },
+    {
+      "index": 97,
+      "src": "src/market/fetch-retry.js",
+      "mirror": "bdd/market/fetch-retry.feature",
+      "version": "0.9.98",
+      "rcVersion": "0.9.98-rc.1",
+      "type": "B",
+      "published": {
+        "rc": false,
+        "release": false
       }
     }
   ],

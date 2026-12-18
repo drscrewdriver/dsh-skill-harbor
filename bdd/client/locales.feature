@@ -2,7 +2,7 @@
 # @bdd-anchor: LOCALES
 # @bdd-anchor: LOCALE_IDS
 # @bdd-anchor: localeKeySet
-# @bdd-hash: 09e3bbeab681
+# @bdd-hash: f3ede62fbede
 
 Feature: client/locales
   作为本仓维护者

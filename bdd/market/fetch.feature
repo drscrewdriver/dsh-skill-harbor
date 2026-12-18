@@ -1,11 +1,11 @@
 # @bdd-source: src/market/fetch.js
 # @bdd-anchor: ALLOWED_HOSTS
 # @bdd-anchor: archiveUrl
+# @bdd-anchor: mirrorUrl
 # @bdd-anchor: isAllowedUrl
 # @bdd-anchor: fetchArchive
 # @bdd-anchor: LIST_LIMITS
-# @bdd-anchor: fetchJson
-# @bdd-hash: aaa8f7249033
+# @bdd-hash: 0d2cee35fc7e
 
 Feature: market/fetch
   作为本仓维护者
@@ -14,7 +14,7 @@ Feature: market/fetch
 
   Scenario: 【现状】market/fetch 的导出面与锚点一致
     Given 源码文件 "src/market/fetch.js" 存在于当前工作树
-    And 其导出面包含 `ALLOWED_HOSTS`、`archiveUrl`、`isAllowedUrl`、`fetchArchive`、`LIST_LIMITS`、`fetchJson`
+    And 其导出面包含 `ALLOWED_HOSTS`、`archiveUrl`、`mirrorUrl`、`isAllowedUrl`、`fetchArchive`、`LIST_LIMITS`
     When 运行本仓门禁测试（含 bdd-anchors 核对）
     Then 镜像 bdd/market/fetch.feature 的锚点与源码导出一一对应
 

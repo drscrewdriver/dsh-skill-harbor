@@ -29,7 +29,7 @@
  * 传桩 React 得可在 Node 里断言 ref/清理行为的同一份组件代码。
  */
 import { createPanel } from './panel.js'
-import { detectLang } from './lang.js'
+import { detectLang, subscribeLangChange } from './lang.js'
 import { LOCALES } from './locales.js'
 import { report } from './diag.js'
 import { startRetry } from './seat-retry.js'
@@ -102,20 +102,33 @@ export function createSeatShell(React, options = {}) {
         report('seat:no-node', { error: 'useRef 未挂到返回元素上' })
         return undefined
       }
-      try {
-        const panel = makePanel({ lang: detectLang(), ...(options.panelOptions ?? {}) })
-        node.append(panel.node)
-        report('seat:mounted', { extra: { children: node.childElementCount ?? 1 } })
-        return () => {
-          try {
-            panel.destroy()
-          } finally {
-            node.replaceChildren()
-          }
+      let panel = null
+      let stopped = false
+      const mount = () => {
+        if (stopped) return
+        try {
+          panel = makePanel({ lang: detectLang(), ...(options.panelOptions ?? {}) })
+          node.append(panel.node)
+          report('seat:mounted', { extra: { children: node.childElementCount ?? 1 } })
+        } catch (error) {
+          panel = null
+          report('seat:error', { error: String(error?.stack ?? error?.message ?? error).slice(0, 400) })
         }
-      } catch (error) {
-        report('seat:error', { error: String(error?.stack ?? error?.message ?? error).slice(0, 400) })
-        return undefined
+      }
+      mount()
+      // 宿主切换语言会更新 <html lang>：拆掉旧面板、按新字典重建（状态随 panel 重置）。
+      const off = subscribeLangChange(() => {
+        const old = panel
+        panel = null
+        try { old?.destroy() } catch { /* ignore */ }
+        try { node.replaceChildren() } catch { /* ignore */ }
+        mount()
+      })
+      return () => {
+        stopped = true
+        off()
+        try { panel?.destroy() } catch { /* ignore */ }
+        try { node.replaceChildren() } catch { /* ignore */ }
       }
     }, [])
 

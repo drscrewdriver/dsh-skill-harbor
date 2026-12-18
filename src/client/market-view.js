@@ -83,6 +83,7 @@ export function cardModel(entry) {
     name: marketViewText(entry?.displayName) || pkgName,
     meta: metaParts.filter(Boolean).join(' · '),
     desc: marketViewText(entry?.description),
+    pending: entry?.pending === true,
     version,
     license,
     source,

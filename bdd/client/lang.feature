@@ -1,6 +1,7 @@
 # @bdd-source: src/client/lang.js
 # @bdd-anchor: detectLang
-# @bdd-hash: a19dad24ceff
+# @bdd-anchor: subscribeLangChange
+# @bdd-hash: a2ece93f3ff5
 
 Feature: client/lang
   作为本仓维护者
@@ -9,7 +10,7 @@ Feature: client/lang
 
   Scenario: 【现状】client/lang 的导出面与锚点一致
     Given 源码文件 "src/client/lang.js" 存在于当前工作树
-    And 其导出面包含 `detectLang`
+    And 其导出面包含 `detectLang`、`subscribeLangChange`
     When 运行本仓门禁测试（含 bdd-anchors 核对）
     Then 镜像 bdd/client/lang.feature 的锚点与源码导出一一对应
 

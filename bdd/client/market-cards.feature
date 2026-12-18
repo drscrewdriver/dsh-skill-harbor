@@ -1,6 +1,6 @@
 # @bdd-source: src/client/market-cards.js
 # @bdd-anchor: marketCards
-# @bdd-hash: df6840fa42fd
+# @bdd-hash: d334af9e3e10
 
 Feature: client/market-cards
   作为本仓维护者

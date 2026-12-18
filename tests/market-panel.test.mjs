@@ -159,7 +159,8 @@ test('名称不合规的条目带「名称不合规」徽章；预览按钮可�
   const row = cardInList(h)
   const badges = nodes(row).find(n => hasClass(n, 'dshh_v2_market_badges'))
   assert.ok(badges.children.some(n => n.textContent === dict('zh').marketNameInvalid), '应标名称不合规')
-  assert.ok(badges.children.some(n => n.textContent === 'fail'), '审计档位原样透出')
+  assert.ok(badges.children.some(n => n.textContent === dict('zh').marketVerdictFail), '审计档位走字典，不裸露英文 fail')
+  assert.ok(!badges.children.some(n => n.textContent === 'fail'), '中文界面不再出现原始档位词')
   const preview = previewBtn(h)
   assert.equal(preview.attrs.disabled, undefined, 'rc.1 起预览按钮可点（预览本身零写盘）')
 })
@@ -412,4 +413,40 @@ test('服务端仍在扫描冷源（warming）：保持加载态并自动续等�
   assert.equal(h.section.state.entries.length, 1)
   assert.ok(JSON.stringify(listOf(h)).includes('Foo'), '第二趟应渲染真实卡片')
   assert.equal(catalogCalls, 2, 'warming 消失后不能继续空转轮询')
+})
+
+test('市场 UI 文案本地化：排序项/全部筛选/审计徽章/待补全占位', async () => {
+  const pending = { ...ENTRY, name: 'pending-one', displayName: 'Pending One', description: '', auditVerdict: 'unknown', pending: true, pendingReason: 'timeout' }
+  const h = harness({ entries: [pending], sources: [], rejected: [], takenAt: 1 })
+  await h.section.load()
+  const all = nodes(h.section.node)
+  const sort = all.find(n => String(n.className).includes('dshh_v2_market_sort'))
+  assert.ok(sort, '排序下拉存在')
+  assert.deepEqual(sort.children.map(o => o.textContent), [dict('zh').marketSortName, dict('zh').marketSortSource, dict('zh').marketSortAudit])
+  const chip = all.find(n => hasClass(n, 'dshh_v2_market_chip'))
+  assert.equal(chip.textContent, `${dict('zh').marketAll} (1)`)
+  assert.ok(!String(chip.textContent).startsWith('all '), '筛选首项不再裸露英文 all')
+  const badges = all.find(n => hasClass(n, 'dshh_v2_market_badges'))
+  assert.ok(badges.children.some(n => n.textContent === dict('zh').marketVerdictUnknown), 'unknown 应译成待补全')
+  assert.ok(!badges.children.some(n => n.textContent === 'unknown'))
+  const desc = all.find(n => String(n.className).includes('dshh_v2_market_desc'))
+  assert.equal(desc.textContent, dict('zh').marketPendingDescription)
+})
+
+test('英文界面同样本地化：Passed/Pending/All/By name', async () => {
+  const entries = [
+    { ...ENTRY, auditVerdict: 'ok' },
+    { ...ENTRY, name: 'two', displayName: 'Two', auditVerdict: 'unknown', pending: true },
+  ]
+  const h = harness({ entries, sources: [], rejected: [], takenAt: 1 }, { lang: 'en', t: dict('en') })
+  await h.section.load()
+  const all = nodes(h.section.node)
+  const sort = all.find(n => String(n.className).includes('dshh_v2_market_sort'))
+  assert.deepEqual(sort.children.map(o => o.textContent), ['By name', 'By source', 'By audit'])
+  const chip = all.find(n => hasClass(n, 'dshh_v2_market_chip'))
+  assert.equal(chip.textContent, 'All (2)')
+  const badges = all.filter(n => hasClass(n, 'dshh_v2_market_badges')).flatMap(n => n.children.map(c => c.textContent))
+  assert.ok(badges.includes('Passed'), 'ok → Passed')
+  assert.ok(badges.includes('Pending'), 'unknown → Pending')
+  assert.ok(!badges.includes('ok') && !badges.includes('unknown'))
 })

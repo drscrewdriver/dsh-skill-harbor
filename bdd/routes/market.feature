@@ -1,6 +1,6 @@
 # @bdd-source: src/routes/market.js
 # @bdd-anchor: createMarketHandlers
-# @bdd-hash: e1ce605098ab
+# @bdd-hash: 944b6a33b44b
 
 Feature: routes/market
   作为本仓维护者

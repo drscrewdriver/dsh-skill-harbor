@@ -4,11 +4,43 @@
  * 宿主槽位的 render 必须返回 ReactNode（`packages/client/ui-slots/src/index.ts:16`
  * 直接 import type { ReactNode }）——裸 DOM 节点不能当返回值。所以这里套一层
  * 极薄组件：React 负责生命周期，panel 的裸 DOM 塞进 ref 容器。
+ * 宿主切换界面语言时 `<html lang>` 变化会重建 panel（detectLang 优先读它）。
  */
 import { React } from './react.js'
 import { createPanel } from './panel.js'
-import { detectLang } from './lang.js'
+import { detectLang, subscribeLangChange } from './lang.js'
 import { report } from './diag.js'
+
+/** 挂载裸 DOM 面板，并在宿主语言切换时用新字典重建。 */
+function mountLocalePanel(node, makePanel, tag) {
+  let panel = null
+  let stopped = false
+  const mount = () => {
+    if (stopped) return
+    try {
+      panel = makePanel({ lang: detectLang() })
+      node.append(panel.node)
+      report(tag, { extra: { children: node.childElementCount ?? 1 } })
+    } catch (error) {
+      panel = null
+      report(tag === 'mounted' ? 'error' : 'settings-section:error', { error: String(error?.stack ?? error?.message ?? error).slice(0, 400) })
+    }
+  }
+  mount()
+  const off = subscribeLangChange(() => {
+    const old = panel
+    panel = null
+    try { old?.destroy() } catch { /* ignore */ }
+    try { node.replaceChildren() } catch { /* ignore */ }
+    mount()
+  })
+  return () => {
+    stopped = true
+    off()
+    try { panel?.destroy() } catch { /* ignore */ }
+    try { node.replaceChildren() } catch { /* ignore */ }
+  }
+}
 
 export function HarborPanel() {
   const host = React.useRef(null)
@@ -19,22 +51,7 @@ export function HarborPanel() {
       report('no-node', { error: 'useRef 未挂到返回元素上' })
       return undefined
     }
-    try {
-      // panel 自带 destroy()：清定时器 / 摘事件监听 / 保留 style 标签
-      const panel = createPanel({ lang: detectLang() })
-      node.append(panel.node)
-      report('mounted', { extra: { children: node.childElementCount ?? 1 } })
-      return () => {
-        try {
-          panel.destroy()
-        } finally {
-          node.replaceChildren()
-        }
-      }
-    } catch (error) {
-      report('error', { error: String(error?.stack ?? error?.message ?? error).slice(0, 400) })
-      return undefined
-    }
+    return mountLocalePanel(node, options => createPanel(options), 'mounted')
   }, [])
 
   // ⚠️ ref 必须真的挂到返回的元素上：曾经漏了这一项，host.current 恒为 null，
@@ -60,21 +77,7 @@ export function HarborSettingsSection() {
       report('settings-section:no-node', { error: 'useRef 未挂到返回元素上' })
       return undefined
     }
-    try {
-      const panel = createPanel({ lang: detectLang() })
-      node.append(panel.node)
-      report('settings-section:mounted', { extra: { children: node.childElementCount ?? 1 } })
-      return () => {
-        try {
-          panel.destroy()
-        } finally {
-          node.replaceChildren()
-        }
-      }
-    } catch (error) {
-      report('settings-section:error', { error: String(error?.stack ?? error?.message ?? error).slice(0, 400) })
-      return undefined
-    }
+    return mountLocalePanel(node, options => createPanel(options), 'settings-section:mounted')
   }, [])
 
   return React.createElement('div', { className: 'dshh-mount dshh-settings-mount', ref: host })

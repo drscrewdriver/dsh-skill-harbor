@@ -86,7 +86,8 @@ export const marketCards = (() => {
         marketCardsAppend(badges, badgeEl);
       }
       marketCardsAppend(cardEl, badges);
-      marketCardsAppend(cardEl, marketCardsEl(doc, 'p', SKIN_MARKET.desc, card.desc ?? ''));
+      const desc = card.desc || (card.pending === true ? (handlers.pendingDescription ?? '') : '');
+      marketCardsAppend(cardEl, marketCardsEl(doc, 'p', SKIN_MARKET.desc, desc));
 
       const actions = marketCardsEl(doc, 'div', SKIN_MARKET.actions);
       marketCardsAppend(actions, marketCardsButton(doc, SKIN_MARKET.detail, handlers.detailLabel ?? '详情', {

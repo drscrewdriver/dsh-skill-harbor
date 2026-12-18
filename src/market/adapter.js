@@ -11,7 +11,16 @@
  * - 单技能按需取（tree + raw），**不整仓 zip**：8MB 上限按条目而非按仓，monorepo 不会一次打满。
  * - 只走 `fetch.js` 的 host 白名单；只读文本；不执行仓库里的任何脚本。
  */
-import { fetchJson, fetchText } from './fetch.js'
+import { fetchJson, fetchText, mirrorUrl } from './fetch.js'
+import { isTransientFetchReason } from './fetch-retry.js'
+
+/** raw.githubusercontent is probed once with a short timeout; stalls fall through to the jsDelivr mirror. */
+const RAW_FIRST_TIMEOUT_MS = 6_000
+const MIRROR_TIMEOUT_MS = 10_000
+
+function shouldTryMirror(reason) {
+  return reason === 'not-found' || isTransientFetchReason(reason)
+}
 
 /** 目录条目上限（超出即 `truncated`，不静默丢）。 */
 export const ADAPTER_LIMITS = Object.freeze({
@@ -140,7 +149,11 @@ export const githubAdapter = {
     const base = { owner: source.owner, repo: source.repo, sha: source.commitSha }
 
     for (const manifest of ADAPTER_LIMITS.manifestPaths) {
-      const got = await fetchJson(rawUrl({ ...base, path: manifest }), fetchImpl)
+      let got = await fetchJson(rawUrl({ ...base, path: manifest }), fetchImpl, undefined, { retry: false, timeoutMs: RAW_FIRST_TIMEOUT_MS })
+      if (!got.ok && shouldTryMirror(got.reason)) {
+        const mirrored = await fetchJson(mirrorUrl({ ...base, path: manifest }), fetchImpl, undefined, { timeoutMs: MIRROR_TIMEOUT_MS })
+        if (mirrored.ok) got = mirrored
+      }
       if (!got.ok) continue
       const parsed = parseManifest(got.value)
       if (parsed.ok && parsed.entries.length > 0) {
@@ -163,9 +176,16 @@ export const githubAdapter = {
   async resolve(source, entry, deps = {}) {
     const fetchImpl = deps.fetchImpl ?? globalThis.fetch
     const path = `${String(entry.pathInRepo).replace(/\/+$/, '')}/SKILL.md`
-    const got = await fetchText(rawUrl({ owner: source.owner, repo: source.repo, sha: source.commitSha, path }), fetchImpl)
-    if (!got.ok) return { ok: false, reason: got.reason, message: got.message }
-    return { ok: true, content: got.value, sha256: got.sha256, bytes: got.bytes }
+    const base = { owner: source.owner, repo: source.repo, sha: source.commitSha, path }
+    // Raw GitHub is the primary source. One short probe only: when raw stalls, the
+    // pinned-commit jsDelivr mirror keeps descriptions/audit from going pending for minutes.
+    const got = await fetchText(rawUrl(base), fetchImpl, undefined, { retry: false, timeoutMs: RAW_FIRST_TIMEOUT_MS })
+    if (got.ok) return { ok: true, content: got.value, sha256: got.sha256, bytes: got.bytes }
+    if (shouldTryMirror(got.reason)) {
+      const mirrored = await fetchText(mirrorUrl(base), fetchImpl, undefined, { timeoutMs: MIRROR_TIMEOUT_MS })
+      if (mirrored.ok) return { ok: true, content: mirrored.value, sha256: mirrored.sha256, bytes: mirrored.bytes }
+    }
+    return { ok: false, reason: got.reason, message: got.message }
   },
 }
 

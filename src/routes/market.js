@@ -139,6 +139,9 @@ export function createMarketHandlers(deps) {
   const fetchImpl = deps.fetchImpl ?? globalThis.fetch
   const now = deps.now ?? (() => Date.now())
   const firstScreenWaitMs = Number.isFinite(deps.firstScreenWaitMs) ? deps.firstScreenWaitMs : CATALOG_WARM_WAIT_MS
+  /** 缓存里仍有 pending 条目时，后台重扫的最小间隔（防失败循环打满 GitHub）。 */
+  const revalidateAfterMs = Number.isFinite(deps.revalidateAfterMs) ? deps.revalidateAfterMs : 10 * 60 * 1000
+  const revalidations = new Map()
 
   /** 有 fetchImpl 才允许真联网（测试注入桩，或宿主环境有 fetch）。 */
   const canFetch = typeof fetchImpl === 'function'
@@ -207,6 +210,19 @@ export function createMarketHandlers(deps) {
       if (!refresh) {
         const cached = preRead.get(source.id) ?? readCatalogCache(config, source, { ttlMs, now: now() })
         if (cached.hit) {
+          // 已进缓存的目录仍可能有 pending 条目（抓正文时瞬时 timeout/reset）。
+          // 先照常回缓存，再在后台补扫一次；客户端按 warming 接着轮询。
+          const incomplete = cached.entries.some(entry => entry?.pending === true)
+          if (incomplete && canFetch) {
+            const prior = revalidations.get(source.id)
+            if (prior !== undefined && prior.run.settled !== true) {
+              warming = true
+            } else if (prior === undefined || now() - prior.at >= revalidateAfterMs) {
+              const run = catalogBuilds.start(source)
+              revalidations.set(source.id, { at: now(), run })
+              if (run.settled !== true) warming = true
+            }
+          }
           groups.push({ source, entries: cached.entries, fetchedAt: cached.fetchedAt })
           listed.push({
             id: source.id, label, hit: true, via: cached.via ?? null, builtin: source.builtin === true,

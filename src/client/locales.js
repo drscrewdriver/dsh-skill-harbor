@@ -194,6 +194,16 @@ const zh = {
   marketJobCancel: '取消安装',
   marketJobCanceled: '已取消，未写入',
   marketStaleTo: '可更新到',
+  marketAll: '全部',
+  marketRejected: '已拒绝',
+  marketSortName: '按名称',
+  marketSortSource: '按来源',
+  marketSortAudit: '按审计',
+  marketVerdictOk: '通过',
+  marketVerdictWarn: '警告',
+  marketVerdictFail: '未通过',
+  marketVerdictUnknown: '待补全',
+  marketPendingDescription: '说明待补全，正在重试获取…',
 }
 
 const en = {
@@ -384,6 +394,16 @@ const en = {
   marketJobCancel: 'Cancel install',
   marketJobCanceled: 'Canceled, nothing written',
   marketStaleTo: 'Update to',
+  marketAll: 'All',
+  marketRejected: 'Rejected',
+  marketSortName: 'By name',
+  marketSortSource: 'By source',
+  marketSortAudit: 'By audit',
+  marketVerdictOk: 'Passed',
+  marketVerdictWarn: 'Warning',
+  marketVerdictFail: 'Failed',
+  marketVerdictUnknown: 'Pending',
+  marketPendingDescription: 'Description pending — retrying…',
 }
 
 const ja = {
@@ -574,6 +594,16 @@ const ja = {
   marketJobCancel: 'インストールを中止',
   marketJobCanceled: '中止しました（書込なし）',
   marketStaleTo: '更新先',
+  marketAll: 'すべて',
+  marketRejected: '拒否',
+  marketSortName: '名前順',
+  marketSortSource: 'ソース順',
+  marketSortAudit: '監査順',
+  marketVerdictOk: '合格',
+  marketVerdictWarn: '警告',
+  marketVerdictFail: '不合格',
+  marketVerdictUnknown: '取得待ち',
+  marketPendingDescription: '説明を再取得中…',
 }
 
 const ko = {
@@ -764,6 +794,16 @@ const ko = {
   marketJobCancel: '설치 취소',
   marketJobCanceled: '취소됨(기록 없음)',
   marketStaleTo: '업데이트 대상',
+  marketAll: '전체',
+  marketRejected: '거부됨',
+  marketSortName: '이름순',
+  marketSortSource: '출처순',
+  marketSortAudit: '감사순',
+  marketVerdictOk: '통과',
+  marketVerdictWarn: '경고',
+  marketVerdictFail: '실패',
+  marketVerdictUnknown: '대기 중',
+  marketPendingDescription: '설명을 다시 가져오는 중…',
 }
 
 const fr = {
@@ -954,6 +994,16 @@ const fr = {
   marketJobCancel: 'Arrêter installation',
   marketJobCanceled: 'Interrompu, aucune écriture',
   marketStaleTo: 'Mettre à jour vers',
+  marketAll: 'Tous',
+  marketRejected: 'Rejetés',
+  marketSortName: 'Par nom',
+  marketSortSource: 'Par source',
+  marketSortAudit: 'Par audit',
+  marketVerdictOk: 'Réussi',
+  marketVerdictWarn: 'Avertissement',
+  marketVerdictFail: 'Échoué',
+  marketVerdictUnknown: 'En attente',
+  marketPendingDescription: 'Description en attente — nouvelle tentative…',
 }
 
 const de = {
@@ -1144,6 +1194,16 @@ const de = {
   marketJobCancel: 'Installation abbrechen',
   marketJobCanceled: 'Abgebrochen, nichts geschrieben',
   marketStaleTo: 'Aktualisieren auf',
+  marketAll: 'Alle',
+  marketRejected: 'Abgelehnt',
+  marketSortName: 'Nach Name',
+  marketSortSource: 'Nach Quelle',
+  marketSortAudit: 'Nach Prüfung',
+  marketVerdictOk: 'Bestanden',
+  marketVerdictWarn: 'Warnung',
+  marketVerdictFail: 'Fehlgeschlagen',
+  marketVerdictUnknown: 'Ausstehend',
+  marketPendingDescription: 'Beschreibung ausstehend — neuer Versuch…',
 }
 
 const it = {
@@ -1334,6 +1394,16 @@ const it = {
   marketJobCancel: 'Annulla installazione',
   marketJobCanceled: 'Annullato, nulla scritto',
   marketStaleTo: 'Aggiorna a',
+  marketAll: 'Tutti',
+  marketRejected: 'Rifiutati',
+  marketSortName: 'Per nome',
+  marketSortSource: 'Per fonte',
+  marketSortAudit: 'Per audit',
+  marketVerdictOk: 'Superato',
+  marketVerdictWarn: 'Avviso',
+  marketVerdictFail: 'Non superato',
+  marketVerdictUnknown: 'In attesa',
+  marketPendingDescription: 'Descrizione in attesa — nuovo tentativo…',
 }
 
 const ru = {
@@ -1524,6 +1594,16 @@ const ru = {
   marketJobCancel: 'Отменить установку',
   marketJobCanceled: 'Отменено, ничего не записано',
   marketStaleTo: 'Обновить до',
+  marketAll: 'Все',
+  marketRejected: 'Отклонено',
+  marketSortName: 'По названию',
+  marketSortSource: 'По источнику',
+  marketSortAudit: 'По аудиту',
+  marketVerdictOk: 'Пройдено',
+  marketVerdictWarn: 'Предупреждение',
+  marketVerdictFail: 'Не пройдено',
+  marketVerdictUnknown: 'Ожидается',
+  marketPendingDescription: 'Описание ожидается — повторная попытка…',
 }
 
 const es = {
@@ -1714,6 +1794,16 @@ const es = {
   marketJobCancel: 'Cancelar instalación',
   marketJobCanceled: 'Cancelado, sin escritura',
   marketStaleTo: 'Actualizar a',
+  marketAll: 'Todos',
+  marketRejected: 'Rechazados',
+  marketSortName: 'Por nombre',
+  marketSortSource: 'Por fuente',
+  marketSortAudit: 'Por auditoría',
+  marketVerdictOk: 'Correcto',
+  marketVerdictWarn: 'Aviso',
+  marketVerdictFail: 'Fallido',
+  marketVerdictUnknown: 'Pendiente',
+  marketPendingDescription: 'Descripción pendiente — reintentando…',
 }
 
 const pt = {
@@ -1904,6 +1994,16 @@ const pt = {
   marketJobCancel: 'Cancelar instalação',
   marketJobCanceled: 'Cancelado, nada gravado',
   marketStaleTo: 'Atualizar para',
+  marketAll: 'Todos',
+  marketRejected: 'Rejeitados',
+  marketSortName: 'Por nome',
+  marketSortSource: 'Por fonte',
+  marketSortAudit: 'Por auditoria',
+  marketVerdictOk: 'Aprovado',
+  marketVerdictWarn: 'Aviso',
+  marketVerdictFail: 'Reprovado',
+  marketVerdictUnknown: 'Pendente',
+  marketPendingDescription: 'Descrição pendente — tentando novamente…',
 }
 
 export const LOCALES = { zh, en, ja, ko, fr, de, it, ru, es, pt }

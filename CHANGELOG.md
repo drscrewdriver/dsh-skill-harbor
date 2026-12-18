@@ -1,3 +1,15 @@
+## 0.9.98 — 2026-12-18
+
+**技能市场说明补齐与界面语言跟随：pending 条目自动重扫、瞬时抓取重试、徽章/排序/筛选 10 语化，宿主切语言即时跟随。**
+
+- `src/market/fetch-retry.js`（本切片源文件）+ `src/market/fetch.js` + `src/market/adapter.js`：新增有界瞬时重试（timeout / fetch-failed / 429 / 5xx，等待 150ms、450ms，共 3 次）；404 / 403 / 超限保持终态不重试。`raw.githubusercontent.com` 单次短探（6s）失败后回退到 `cdn.jsdelivr.net/gh/<owner>/<repo>@<commitSha>/<path>` 的钉死 commit 镜像（白名单新增 CDN 主机，仍只走 HTTPS）。`fetchText`/`fetchJson`/`fetchArchive` 全部走重试；`list` 的 manifest 与 `resolve` 的 SKILL.md 均先 raw 后镜像，tree API 不变。
+- `src/routes/market.js`：命中缓存但含 `pending` 条目时先照常回旧缓存，同时在后台按源重扫补正文（10 分钟冷却，防失败循环）；响应 `warming:true` 让客户端自动续拉，下一趟起拿到补齐 description 与 audit。
+- `src/client/lang.js` + `mount.js` + `seat.js`：`detectLang()` 优先读宿主 `<html lang>`（其次 navigator）；MutationObserver 订阅 `<html lang>`，面板与侧栏/设置槽在宿主切换语言时重建（含市场区），不再停留在旧语言。
+- `src/client/locales.js`（10 语全套）：新增 `marketAll/marketRejected/marketSortName/marketSortSource/marketSortAudit/marketVerdictOk/marketVerdictWarn/marketVerdictFail/marketVerdictUnknown/marketPendingDescription`。
+- `src/client/market.js` + `visual/skin-market.js` + `market-cards.js` + `market-view.js`：排序下拉（按名称/来源/审计）、筛选「全部」、审计徽章（通过/警告/未通过/待补全）、拒绝计数、预览审计档位全部走字典；pending 条目显示本地化「说明待补全，正在重试获取…」占位而非空白。
+- 测试：新增 `tests/market-reliability.test.mjs`（fetchText 瞬时失败重试成功、404 不重试、pending 缓存命中后台重扫补齐 description/audit、detectLang 优先 `<html lang>`）；`tests/market-panel.test.mjs` 增 zh/en 市场文案本地化断言并更新旧「英文档位原样透出」断言；node --test 665 passed、lint 0 errors、build 绿。实测 live catalog build：5 个内置源 129 条（去重后 122）全部 withDesc=129、pending=0、ok=125（其余 4 条为 warn）。
+- 真机取证（webfarm 0.3.0-rc.2）：0.9.98 tarball 安装后，缓存自动重扫把 122 张卡片从 pending=112/withDesc=10 补到 pending=0/withDesc=122/ok=119；英文宿主显示 Entries/Source/By name/All/Passed/Warning，宿主切中文后 `<html lang>` 变化即时重建面板为 总览…/按名称/全部/通过/警告，切回英文同样即时；MCP 市场真实滚轮仍 0→21=max（clientH=967, scrollH=988）。
+
 ## 0.9.97-rc.1 — 2026-12-18
 
 - 预发布：BDD 镜像 `bdd/market/catalog-warming.feature` 与本切片同 commit；正式版为同构建双发。

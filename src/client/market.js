@@ -65,6 +65,11 @@ export function createMarketSection(options = {}) {
     count: 0,
     sortKey: 'name',
     direction: 'asc',
+    sortLabels: {
+      name: t.marketSortName || 'name',
+      source: t.marketSortSource || 'source',
+      audit: t.marketSortAudit || 'audit',
+    },
     onSort: (key, direction) => { state.sortKey = key; state.direction = direction; renderList() },
   })
   const chipBox = mk('div', { className: 'dshh_v2_market_chip_box' })
@@ -128,6 +133,16 @@ export function createMarketSection(options = {}) {
     return verdict === 'fail' ? 'fail' : verdict === 'warn' ? 'warn' : verdict === 'unknown' ? 'unknown' : 'ok'
   }
 
+  /** 审计档位（ok/warn/fail/unknown）也走字典，不在中文界面裸露英文。 */
+  function verdictLabel(raw) {
+    const word = String(raw ?? '').trim().toLowerCase()
+    if (word === 'ok' || word === 'allow' || word === 'pass') return t.marketVerdictOk || 'ok'
+    if (word === 'warn' || word === 'review') return t.marketVerdictWarn || 'warn'
+    if (word === 'fail' || word === 'block' || word === 'deny' || word === 'reject') return t.marketVerdictFail || 'fail'
+    if (word === 'unknown') return t.marketVerdictUnknown || 'unknown'
+    return raw === undefined || raw === null || raw === '' ? (t.marketVerdictUnknown || 'unknown') : String(raw)
+  }
+
   /** 下拉选项的可见文本：标签 + 内置标记 + 失败/待扫后缀。 */
   function optionLabel(item) {
     const label = item.label ?? `${item.owner ?? ''}/${item.repo ?? ''}`
@@ -155,6 +170,7 @@ export function createMarketSection(options = {}) {
       chipBox.replaceChildren(renderCategoryRow(doc, {
         chips: categoryChips(state.entries),
         total: state.entries.length,
+        allLabel: t.marketAll || 'all',
         active: state.source === '' ? 'all' : state.source,
         onPick: (key) => { sourceSel.value = key === 'all' ? '' : key; void load() },
       }))
@@ -166,7 +182,7 @@ export function createMarketSection(options = {}) {
     if (hits.length > 0) parts.push(`${t.marketCacheAge || 'cache'}: ${ageLabel(oldest)}`)
     // 首屏只扫了前几个源：不说这一句，余下的源在界面上就是「凭空缺席」
     if (state.deferred.length > 0) parts.push(`${t.marketDeferred || 'queued'}: ${state.deferred.length}`)
-    if (state.rejected.length > 0) parts.push(`rejected: ${state.rejected.length}`)
+    if (state.rejected.length > 0) parts.push(`${t.marketRejected || 'rejected'}: ${state.rejected.length}`)
     statusLine.textContent = parts.join(' · ')
   }
 
@@ -180,10 +196,13 @@ export function createMarketSection(options = {}) {
       refreshLabel: t.marketRefresh || 'refresh',
       addSourceLabel: t.marketAddSource || 'add source',
       installedHint: t.marketInstallSoon || '',
+      pendingDescription: t.marketPendingDescription || '',
       badgeLabel: (text) => {
         if (text === 'name!') return t.marketNameInvalid || text
         if (text === 'installed') return t.marketInstalled || text
         if (text === 'update') return t.marketStale || text
+        const word = String(text ?? '').toLowerCase()
+        if (['ok', 'allow', 'pass', 'warn', 'review', 'fail', 'block', 'deny', 'reject', 'unknown'].includes(word)) return verdictLabel(text)
         return text
       },
       busy: state.previewLoading === true || state.applying === true,
@@ -274,7 +293,7 @@ export function createMarketSection(options = {}) {
       mk('strong', { text: t.marketPreview || 'preview' }),
       mk('span', { text: pv.entry?.name ?? '' }),
       mk('span', { className: 'dshh-state dshh-state-unknown', text: `${t.marketTargetRoot || 'root'}: ${pv.targetRoot?.source ?? '?'}` }),
-      mk('span', { className: `dshh-state dshh-state-${verdictClass(pv.entry?.audit?.verdict)}`, text: pv.entry?.audit?.verdict ?? 'unknown' }),
+      mk('span', { className: `dshh-state dshh-state-${verdictClass(pv.entry?.audit?.verdict)}`, text: verdictLabel(pv.entry?.audit?.verdict) }),
     ])
     const files = mk('ul', { className: 'dshh-mkt-preview-list' },
       (pv.willWrite ?? []).map(path => mk('li', { text: path })))

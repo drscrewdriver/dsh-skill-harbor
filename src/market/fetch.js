@@ -5,10 +5,12 @@
  * - 只接受 http(s)，且只拼接受信主机（GitHub 系）——不跟随任意 URL
  * - 归档下载后**不执行任何仓库代码**，只解包 + 审计
  * - 更新检查只读 ref → sha 的映射，不改盘
+ * - 瞬时传输失败（超时 / 连接重置 / 5xx / 429）做有界重试；4xx 与超限不重试
  */
 import { createHash } from 'node:crypto'
 
 import { isCommitSha, makeSource, checkUpdate, applySync } from './source.js'
+import { FETCH_RETRY_DELAYS_MS, retryTransientFetch } from './fetch-retry.js'
 
 /** 允许的主机白名单（不跟随任意 URL）。 */
 export const ALLOWED_HOSTS = new Set([
@@ -16,11 +18,12 @@ export const ALLOWED_HOSTS = new Set([
   'api.github.com',
   'codeload.github.com',
   'raw.githubusercontent.com',
+  // jsDelivr mirrors pinned GitHub commit files when raw.githubusercontent is unreachable.
+  'cdn.jsdelivr.net',
 ])
 
 const FETCH_TIMEOUT_MS = 20_000
 const MAX_ARCHIVE_BYTES = 8 * 1024 * 1024
-
 /** 校验并构造一个 GitHub 归档 URL；非白名单主机一律拒绝。 */
 export function archiveUrl({ owner, repo, sha }) {
   if (!isCommitSha(sha)) return { ok: false, reason: 'invalid-sha' }
@@ -30,6 +33,12 @@ export function archiveUrl({ owner, repo, sha }) {
   const host = 'codeload.github.com'
   if (!ALLOWED_HOSTS.has(host)) return { ok: false, reason: 'host-not-allowed' }
   return { ok: true, url: `https://${host}/${owner}/${repo}/zip/${sha}` }
+}
+
+/** jsDelivr mirror of an immutable GitHub commit file (fallback when raw is unreachable). */
+export function mirrorUrl({ owner, repo, sha, path }) {
+  const clean = String(path).replace(/^\/+/, '')
+  return `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${sha}/${clean}`
 }
 
 /** 校验一个远端 URL 是否可信。 */
@@ -44,35 +53,30 @@ export function isAllowedUrl(raw) {
 }
 
 /**
- * 下载归档到内存（带超时与体积上限）。
+ * 下载归档到内存（带超时、体积上限与瞬时失败重试）。
  * @returns {{ ok: true, buffer: Buffer, sha256: string } | { ok: false, reason: string }}
  */
 export async function fetchArchive(url, fetchImpl = globalThis.fetch) {
   if (!isAllowedUrl(url)) return { ok: false, reason: 'url-not-allowed' }
   if (typeof fetchImpl !== 'function') return { ok: false, reason: 'fetch-unavailable' }
-
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
-  try {
-    const response = await fetchImpl(url, { signal: controller.signal, redirect: 'follow' })
-    if (!response.ok) return { ok: false, reason: `http-${response.status}` }
-
-    const declared = Number(response.headers?.get?.('content-length') ?? '0')
-    if (declared > MAX_ARCHIVE_BYTES) {
-      return { ok: false, reason: 'archive-too-large', declared }
+  return retryTransientFetch(async () => {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
+    try {
+      const response = await fetchImpl(url, { signal: controller.signal, redirect: 'follow' })
+      if (!response.ok) return { ok: false, reason: `http-${response.status}` }
+      const declared = Number(response.headers?.get?.('content-length') ?? '0')
+      if (declared > MAX_ARCHIVE_BYTES) return { ok: false, reason: 'archive-too-large', declared }
+      const buffer = Buffer.from(await response.arrayBuffer())
+      if (buffer.length > MAX_ARCHIVE_BYTES) return { ok: false, reason: 'archive-too-large', actual: buffer.length }
+      return { ok: true, buffer, sha256: createHash('sha256').update(buffer).digest('hex') }
+    } catch (error) {
+      const reason = error?.name === 'AbortError' ? 'timeout' : 'fetch-failed'
+      return { ok: false, reason, message: String(error?.message ?? error) }
+    } finally {
+      clearTimeout(timer)
     }
-
-    const buffer = Buffer.from(await response.arrayBuffer())
-    if (buffer.length > MAX_ARCHIVE_BYTES) {
-      return { ok: false, reason: 'archive-too-large', actual: buffer.length }
-    }
-    return { ok: true, buffer, sha256: createHash('sha256').update(buffer).digest('hex') }
-  } catch (error) {
-    const reason = error?.name === 'AbortError' ? 'timeout' : 'fetch-failed'
-    return { ok: false, reason, message: String(error?.message ?? error) }
-  } finally {
-    clearTimeout(timer)
-  }
+  })
 }
 
 /**
@@ -92,51 +96,52 @@ function redirectSafe(response) {
   return isAllowedUrl(finalUrl) ? { ok: true } : { ok: false, reason: 'redirect-host-not-allowed' }
 }
 
-async function grab(url, fetchImpl, maxBytes, as) {
+async function grab(url, fetchImpl, maxBytes, as, options = {}) {
   if (!isAllowedUrl(url)) return { ok: false, reason: 'url-not-allowed' }
   if (typeof fetchImpl !== 'function') return { ok: false, reason: 'fetch-unavailable' }
-
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
-  try {
-    const response = await fetchImpl(url, {
-      signal: controller.signal,
-      redirect: 'follow',
-      headers: { accept: as === 'json' ? 'application/vnd.github+json' : 'text/plain' },
-    })
-    if (response.status === 404) return { ok: false, reason: 'not-found' }
-    if (!response.ok) return { ok: false, reason: `http-${response.status}` }
-    const hop = redirectSafe(response)
-    if (!hop.ok) return hop
-
-    const declared = Number(response.headers?.get?.('content-length') ?? '0')
-    if (declared > maxBytes) return { ok: false, reason: 'payload-too-large', declared }
-
-    const buffer = Buffer.from(await response.arrayBuffer())
-    if (buffer.length > maxBytes) return { ok: false, reason: 'payload-too-large', actual: buffer.length }
-    const sha256 = createHash('sha256').update(buffer).digest('hex')
-    if (as === 'json') {
-      try {
-        return { ok: true, value: JSON.parse(buffer.toString('utf8')), sha256, bytes: buffer.length }
-      } catch {
-        return { ok: false, reason: 'invalid-json' }
+  const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : FETCH_TIMEOUT_MS
+  const delays = options.retry === false ? [] : (Array.isArray(options.retryDelaysMs) ? options.retryDelaysMs : FETCH_RETRY_DELAYS_MS)
+  return retryTransientFetch(async () => {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    try {
+      const response = await fetchImpl(url, {
+        signal: controller.signal,
+        redirect: 'follow',
+        headers: { accept: as === 'json' ? 'application/vnd.github+json' : 'text/plain' },
+      })
+      if (response.status === 404) return { ok: false, reason: 'not-found' }
+      if (!response.ok) return { ok: false, reason: `http-${response.status}` }
+      const hop = redirectSafe(response)
+      if (!hop.ok) return hop
+      const declared = Number(response.headers?.get?.('content-length') ?? '0')
+      if (declared > maxBytes) return { ok: false, reason: 'payload-too-large', declared }
+      const buffer = Buffer.from(await response.arrayBuffer())
+      if (buffer.length > maxBytes) return { ok: false, reason: 'payload-too-large', actual: buffer.length }
+      const sha256 = createHash('sha256').update(buffer).digest('hex')
+      if (as === 'json') {
+        try {
+          return { ok: true, value: JSON.parse(buffer.toString('utf8')), sha256, bytes: buffer.length }
+        } catch {
+          return { ok: false, reason: 'invalid-json' }
+        }
       }
+      return { ok: true, value: buffer.toString('utf8'), sha256, bytes: buffer.length }
+    } catch (error) {
+      const reason = error?.name === 'AbortError' ? 'timeout' : 'fetch-failed'
+      return { ok: false, reason, message: String(error?.message ?? error) }
+    } finally {
+      clearTimeout(timer)
     }
-    return { ok: true, value: buffer.toString('utf8'), sha256, bytes: buffer.length }
-  } catch (error) {
-    const reason = error?.name === 'AbortError' ? 'timeout' : 'fetch-failed'
-    return { ok: false, reason, message: String(error?.message ?? error) }
-  } finally {
-    clearTimeout(timer)
-  }
+  }, delays)
 }
 
-export function fetchJson(url, fetchImpl = globalThis.fetch, maxBytes = LIST_LIMITS.jsonBytes) {
-  return grab(url, fetchImpl, maxBytes, 'json')
+export function fetchJson(url, fetchImpl = globalThis.fetch, maxBytes = LIST_LIMITS.jsonBytes, options = {}) {
+  return grab(url, fetchImpl, maxBytes, 'json', options)
 }
 
-export function fetchText(url, fetchImpl = globalThis.fetch, maxBytes = LIST_LIMITS.textBytes) {
-  return grab(url, fetchImpl, maxBytes, 'text')
+export function fetchText(url, fetchImpl = globalThis.fetch, maxBytes = LIST_LIMITS.textBytes, options = {}) {
+  return grab(url, fetchImpl, maxBytes, 'text', options)
 }
 
 /** 解析 GitHub commit API 的响应，取出完整 sha。 */
