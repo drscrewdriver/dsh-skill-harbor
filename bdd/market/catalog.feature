@@ -5,7 +5,7 @@
 # @bdd-anchor: sourceLabelOf
 # @bdd-anchor: normalizeEntries
 # @bdd-anchor: buildSourceCatalog
-# @bdd-hash: 804715c8122c
+# @bdd-hash: 6280a387ec6c
 
 Feature: market/catalog
   作为本仓维护者

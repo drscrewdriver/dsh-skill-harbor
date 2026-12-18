@@ -1,3 +1,12 @@
+## 0.9.99 — 2026-12-18
+
+**技能市场内置中文说明：五个内置源的 123 条技能说明随包提供中文，按英文原文指纹匹配，上游改写后自动回退英文。**
+
+- `src/market/copy-zh.js`（本切片源文件）：新增 `BUNDLED_ZH_COPY` 表（123 条，键为 `<owner>/<repo>/<name>`，值为 [英文描述 sha256 前 16 位, 中文说明]）；`withBundledZhCopy(entries, sourceLabel?)` 仅在指纹匹配时附加 `i18n.zh.description`，不改顶层英文原文、不修改入参；上游 manifest 自带 `i18n.zh` 优先；描述被上游改写（指纹不匹配）时自动回退英文，不显示过期译文。
+- `src/market/catalog.js`：`normalizeEntries` 在构建目录时应用内置译文（新缓存带 i18n）；`filterEntries` 把各语言 i18n 文案纳入搜索，中文关键词能命中中文说明。
+- `src/routes/market.js`：`/market/catalog` 在聚合后、过滤前对旧缓存条目补内置译文（老缓存无需重抓即可显示中文）；`/market/item` 的 entry 同样补译文。
+- 测试：新增 `tests/market-copy-zh.test.mjs`（覆盖五个内置源、指纹格式、匹配附加、改写回退、上游 i18n 优先、normalizeEntries 附加、中文搜索、旧缓存经路由返回中文说明）；`node --test` 672 passed、lint 0 errors、build 绿、BDD 98 slices。
+
 ## 0.9.98-rc.1 — 2026-12-18
 
 - 预发布：BDD 镜像 `bdd/market/fetch-retry.feature` 与本切片同 commit；正式版为同构建双发。

@@ -19,6 +19,7 @@ import { slugifyName } from '../vault/ssot.js'
 import { auditSkillText } from '../audit/rules.js'
 import { extractSkillMeta } from '../collect/frontmatter.js'
 import { adapterForSource } from './adapter.js'
+import { withBundledZhCopy } from './copy-zh.js'
 
 /** Locale keys are bounded like the registry catalog: lowercase language plus optional region. */
 const I18N_LOCALE = /^[a-z]{2}(-[A-Z]{2})?$/
@@ -130,7 +131,7 @@ export function normalizeEntries(source, listed, bodies = {}) {
       : auditSkillText(content, { name })
     const i18n = normalizeEntryI18n(item?.i18n)
 
-    out.push({
+    out.push(withBundledZhCopy([{
       sourceId: source.id,
       sourceLabel: label,
       name,
@@ -152,7 +153,7 @@ export function normalizeEntries(source, listed, bodies = {}) {
       ...item.version === undefined ? {} : { version: item.version },
       ...item.tags === undefined ? {} : { tags: item.tags },
       ...i18n === null ? {} : { i18n },
-    })
+    }])[0])
   }
 
   return out
@@ -262,14 +263,32 @@ export function aggregateCatalog(groups) {
   return { entries, deduped }
 }
 
-/** 子串过滤（名称 / 展示名 / 描述），大小写不敏感；空串不过滤。 */
+/** Every localized bucket's copy, so a Chinese query finds the bundled zh description. */
+function i18nHaystack(entry) {
+  const i18n = entry?.i18n
+  if (i18n === null || typeof i18n !== 'object' || Array.isArray(i18n)) return ''
+  let out = ''
+  for (const bucket of Object.values(i18n)) {
+    if (bucket === null || typeof bucket !== 'object' || Array.isArray(bucket)) continue
+    for (const field of ['displayName', 'name', 'description']) {
+      if (typeof bucket[field] === 'string') out += ' ' + bucket[field]
+    }
+    if (Array.isArray(bucket.tags)) {
+      for (const tag of bucket.tags) if (typeof tag === 'string') out += ' ' + tag
+    }
+  }
+  return out
+}
+
+/** 子串过滤（名称 / 展示名 / 描述，含各语言 i18n 文案），大小写不敏感；空串不过滤。 */
 export function filterEntries(entries, q) {
   const needle = String(q ?? '').trim().toLowerCase()
   if (needle === '') return entries
   return entries.filter(entry =>
     keyOf(entry.name).includes(needle)
     || String(entry.displayName ?? '').toLowerCase().includes(needle)
-    || String(entry.description ?? '').toLowerCase().includes(needle),
+    || String(entry.description ?? '').toLowerCase().includes(needle)
+    || i18nHaystack(entry).toLowerCase().includes(needle),
   )
 }
 
