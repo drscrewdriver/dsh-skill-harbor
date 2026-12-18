@@ -57,7 +57,8 @@ export function HarborPanel() {
   // ⚠️ ref 必须真的挂到返回的元素上：曾经漏了这一项，host.current 恒为 null，
   // useEffect 第一行就 return → panel 永不挂载，而 slot 注册本身是成功的
   // （宿主 section[data-plugin-config] 存在但内容为空，表现为「设置面不存在」）。
-  return React.createElement('div', { className: 'dshh-mount', ref: host })
+  // F2：容器自身也是高度链一环，内联兜底（宿主样式表被覆盖时仍成立）
+  return React.createElement('div', { className: 'dshh-mount', ref: host, style: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0, width: '100%' } })
 }
 
 /**

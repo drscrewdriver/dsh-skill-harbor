@@ -1,7 +1,7 @@
 # @bdd-source: src/client/mount.js
 # @bdd-anchor: HarborPanel
 # @bdd-anchor: HarborSettingsSection
-# @bdd-hash: 41781303a1f7
+# @bdd-hash: f8b5bd486dc9
 
 Feature: client/mount
   作为本仓维护者

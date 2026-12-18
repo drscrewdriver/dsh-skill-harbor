@@ -211,7 +211,14 @@ function injectStyles() {
   style.textContent = `
     /* 颜色一律只写 --dshh-*（theme.js 注入，浅/暗自动翻转）；
      * 裸 hex 与假令牌名在浅色皮肤上会整片失效 —— 见 theme.js 头注。 */
-    .dshh-root { display: flex; flex-direction: column; gap: 12px; padding: 12px; font-size: 13px; color: var(--dshh-text-1); }
+    /* 高度链（F2，对齐 dsh-mcp-registry 0.3.94 修复）：宿主槽位渲染器在
+     * .dshh-mount 与 .dshh-root 之间会插一个匿名 <div>，没有任何规则时该层
+     * 是普通 block，.dshh-root 撑到内容高、宿主容器 overflow:hidden 把市场
+     * 裁掉且无处滚动（registry 0.3.94 真机 1640×1101 同款）。三层一起约束。 */
+    .dshh-mount { box-sizing: border-box; display: flex; flex-direction: column; flex: 1 1 0%; min-width: 0; min-height: 0; height: 100%; width: 100%; }
+    .dshh-mount > div { box-sizing: border-box; display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; height: 100%; width: 100%; }
+    .dshh-root { box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 12px; font-size: 13px; color: var(--dshh-text-1); flex: 1 1 auto; min-height: 0; max-height: 100%; overflow: hidden; }
+    .dshh-root > .dshh-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
     .dshh-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--dshh-border); }
     .dshh-tab { padding: 6px 12px; cursor: pointer; border: none; background: transparent; color: var(--dshh-text-2); border-radius: 4px 4px 0 0; }
     .dshh-tab:hover { background: var(--dshh-bg-hover); }
@@ -332,7 +339,7 @@ export function createPanel(options = {}) {
 
   const root = el('div', { className: 'dshh-root' })
   const tabsBar = el('div', { className: 'dshh-tabs' })
-  const body = el('div', {})
+  const body = el('div', { className: 'dshh-body' })
   // 拖入区（rc.3）：挂在 overview 顶部；refresh 为函数声明，提升可用
   const dropzone = createDropzone({ api, t, refresh })
   // 市场区（`0.9.0-rc.0`）：只读目录浏览，首次切到该 tab 时才拉
