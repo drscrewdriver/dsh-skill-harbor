@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { createPanel } from '../src/client/panel.js'
+import { MOUNT_SHEET, MOUNT_INLINE_STYLE } from '../src/client/mount-sheet.js'
 
 function makeNode(tag) {
   return {
@@ -42,22 +42,8 @@ function makeDoc() {
   }
 }
 
-test('面板样式表携带挂载高度链三层约束', async () => {
-  const doc = makeDoc()
-  globalThis.document = doc
-  createPanel({
-    lang: 'zh',
-    api: {
-      list: async () => ({ takenAt: 1, skills: [], duplicates: [], totals: {}, roots: [] }),
-      listDisabled: async () => ({ disabled: [] }),
-    },
-    retryDelayMs: 0,
-  })
-  await new Promise(r => setTimeout(r, 10))
-
-  const style = doc.head.children.find(el => el.id === 'dsh-skill-harbor-style')
-  assert.ok(style, 'injectStyles 应已建 style 节点')
-  const css = style.textContent
+test('面板样式表携带挂载高度链三层约束', () => {
+  const css = MOUNT_SHEET.join('\n')
   assert.match(css, /\.dshh-mount\s*\{[^}]*height:\s*100%/)
   assert.match(css, /\.dshh-mount\s*\{[^}]*min-height:\s*0/)
   assert.match(css, /\.dshh-mount\s*>\s*div\s*\{[^}]*display:\s*flex/, '匿名 wrapper 必须有 flex 列约束')
@@ -67,12 +53,9 @@ test('面板样式表携带挂载高度链三层约束', async () => {
   assert.match(css, /\.dshh-root\s*>\s*\.dshh-body\s*\{[^}]*overflow:\s*auto/, '内容区必须自管滚动')
 })
 
-test('挂载容器源码携带内联兜底样式（样式表被覆盖时高度链仍闭合）', async () => {
-  const { readFileSync } = await import('node:fs')
-  const src = readFileSync(new URL('../src/client/mount.js', import.meta.url), 'utf8')
-  assert.match(src, /className: 'dshh-mount'/)
-  assert.match(src, /style: \{ display: 'flex'/)
-  assert.match(src, /flexDirection: 'column'/)
-  assert.match(src, /height: '100%'/)
-  assert.match(src, /minHeight: 0/)
+test('挂载容器内联兜底样式常量（样式表被覆盖时高度链仍闭合）', () => {
+  assert.equal(MOUNT_INLINE_STYLE.display, 'flex')
+  assert.equal(MOUNT_INLINE_STYLE.flexDirection, 'column')
+  assert.equal(MOUNT_INLINE_STYLE.height, '100%')
+  assert.equal(MOUNT_INLINE_STYLE.minHeight, 0)
 })

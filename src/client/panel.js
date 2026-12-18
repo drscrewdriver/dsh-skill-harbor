@@ -10,6 +10,7 @@ import { createDropzone } from './dropzone.js'
 import { createMarketSection } from './market.js'
 import { createVaultSection } from './vault.js'
 import { ensureHarborTheme } from './theme.js'
+import { MOUNT_SHEET } from './mount-sheet.js'
 
 // 分号必须有：下一行以 (function () { 开头，没有分号时 ASI 不会断句，
 // 解析成 'dsh-skill-harbor-style'(function(){...})() —— 直接
@@ -211,14 +212,8 @@ function injectStyles() {
   style.textContent = `
     /* 颜色一律只写 --dshh-*（theme.js 注入，浅/暗自动翻转）；
      * 裸 hex 与假令牌名在浅色皮肤上会整片失效 —— 见 theme.js 头注。 */
-    /* 高度链（F2，对齐 dsh-mcp-registry 0.3.94 修复）：宿主槽位渲染器在
-     * .dshh-mount 与 .dshh-root 之间会插一个匿名 <div>，没有任何规则时该层
-     * 是普通 block，.dshh-root 撑到内容高、宿主容器 overflow:hidden 把市场
-     * 裁掉且无处滚动（registry 0.3.94 真机 1640×1101 同款）。三层一起约束。 */
-    .dshh-mount { box-sizing: border-box; display: flex; flex-direction: column; flex: 1 1 0%; min-width: 0; min-height: 0; height: 100%; width: 100%; }
-    .dshh-mount > div { box-sizing: border-box; display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; height: 100%; width: 100%; }
-    .dshh-root { box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 12px; font-size: 13px; color: var(--dshh-text-1); flex: 1 1 auto; min-height: 0; max-height: 100%; overflow: hidden; }
-    .dshh-root > .dshh-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+    /* 挂载高度链（真源 src/client/mount-sheet.js，0.10.0 切片） */
+    ${MOUNT_SHEET.join("\n    ")}
     .dshh-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--dshh-border); }
     .dshh-tab { padding: 6px 12px; cursor: pointer; border: none; background: transparent; color: var(--dshh-text-2); border-radius: 4px 4px 0 0; }
     .dshh-tab:hover { background: var(--dshh-bg-hover); }

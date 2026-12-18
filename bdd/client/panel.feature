@@ -1,6 +1,6 @@
 # @bdd-source: src/client/panel.js
 # @bdd-anchor: createPanel
-# @bdd-hash: b782db80c05d
+# @bdd-hash: af9c9b3c2786
 
 Feature: client/panel
   作为本仓维护者

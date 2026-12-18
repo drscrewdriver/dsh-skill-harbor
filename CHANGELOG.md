@@ -1,3 +1,16 @@
+## 0.9.100-rc.1 — 2026-12-18
+
+- 预发布：BDD 镜像 `bdd/client/mount-sheet.feature` 与本切片同 commit；正式版为同构建双发。
+
+## 0.9.100 — 2026-12-18
+
+**挂载高度链修复：宿主容器 overflow:hidden 时市场可滚动（desktop 真机症状）。**
+
+- `src/client/mount-sheet.js`（本切片源文件）：挂载高度链约束真源 —— `.dshh-mount`（flex 列 + height:100%）、`.dshh-mount > div`（匿名 wrapper 层）、`.dshh-root`（flex 列 + min-height:0 + overflow:hidden）、`.dshh-root > .dshh-body`（内容区自管滚动）；并输出 `MOUNT_INLINE_STYLE` 挂载容器内联兜底。对齐 dsh-mcp-registry 0.3.94 的 wrapper 修复。
+- `src/client/panel.js`：面板样式表 splice `MOUNT_SHEET`；内容区 body 挂 `.dshh-body` 类。
+- `src/client/mount.js`：React 挂载容器使用 `MOUNT_INLINE_STYLE` 内联兜底。
+- 测试：新增 `tests/mount-chain.test.mjs`（删任一规则即红）；webfarm 真浏览器验收：宿主 rc.2 + 发布包，`.dshh-body` CH=940/SH=7084，CDP 真滚轮 scrollTop 0→900→6144=max（2026-12-18）。
+
 ## 0.9.99-rc.1 — 2026-12-18
 
 - 预发布：BDD 镜像 `bdd/market/copy-zh.feature` 与本切片同 commit；正式版为同构建双发。
