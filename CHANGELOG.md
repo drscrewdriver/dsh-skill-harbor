@@ -1,3 +1,14 @@
+## 0.9.96 — 2026-12-18
+
+**技能市场内容多语言：卡片按界面语言读取条目可选 `i18n`，缺译文字段逐项回退英文原文。**
+
+- `src/client/visual/skin-market-i18n.js`（本切片源文件）：新增 `pickLocalized(entry, lang)` —— 条目可选 `i18n[locale]`（displayName / name / description / tags）；缺字段逐项回退顶层文案；`name` 保持稳定包名，`displayName` 承载译名（bucket.displayName → bucket.name → 顶层 displayName/name）；`localized` 标记至少一个字段命中；locale 精确 tag → 基语言，支持 zh-CN / ja-JP 等地区 tag 与任意第三语言，未知语言回退顶层原文。
+- `src/client/market-cards.js` + `src/client/market.js` + `src/client/panel.js`：市场卡片 raw-state 路径先用 `pickLocalized(entry, lang)` 再 `gridModel`（过滤/搜索与展示均用译文），`card.id` 与安装/详情仍用原 id/name；`createMarketSection({api,t,lang})` 接收 panel 的 `lang` 并传给卡片 handlers；`src/client/visual/skin-market.js` 的 renderMarketCards / renderMarketView 同样走 `pickLocalized`。
+- host：`src/market/adapter.js` 的 `parseManifest` 透传对象型 `i18n`；`src/market/catalog.js` 新增 `normalizeEntryI18n` 校验 locale key（`^[a-z]{2}(-[A-Z]{2})?$`）与字段上限（displayName/name 80、description 4000、tags ≤64×≤64），坏 locale key/超限字段单独丢弃、技能条目保留；`normalizeEntries` 只输出非空 `i18n` 且 `aggregateCatalog` 聚合后保留；旧 manifest 无 `i18n` 行为不变。harbor 无内置技能条目（内置是 5 个远端源），不伪造上游译文。
+- 测试：新增 `tests/market-i18n.test.mjs`（9：pickLocalized 全命中/部分/全缺/tags 回退/地区/ja-JP/显式 en/坏形状，market-cards zh/en 与中文搜索、id 稳定，legacy 渲染器，host manifest→normalize→aggregate 透传与字段级丢弃，createMarketSection lang 接线）；`tests/visual-skin-market.test.mjs` 增 zh/en/ja 回退断言；node --test 655 passed，lint 0 errors，build 绿。
+- B 切片：BDD 镜像 `bdd/client/visual/skin-market-i18n.feature` 对应 `src/client/visual/skin-market-i18n.js`。
+
+
 ## 0.9.95-rc.1 — 2026-12-18
 
 - 预发布：BDD 镜像 `bdd/client/visual/skin-market-grid.feature` 与本切片同 commit；正式版为同构建双发。

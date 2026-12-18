@@ -126,6 +126,39 @@ test('visual market: cards carry letter/name/badges/desc/install/progress and cl
   assert.equal(updateCardProgress(cards2.children[0], 999), 100);
 });
 
+test('visual market: cards use entry i18n for the UI language and fall back per field', () => {
+  const doc = fakeDoc();
+  const entry = {
+    id: 'a', name: 'alpha-skill', displayName: 'Alpha', description: 'finds things', tags: ['search'],
+    sourceLabel: 'Src', auditVerdict: 'allow',
+    i18n: { zh: { displayName: '阿尔法', description: '查找东西' }, ja: { displayName: 'アルファ' } },
+  };
+  const zh = renderMarketCards(doc, [entry], { lang: 'zh' });
+  const zhNodes = walk(zh.children[0]);
+  assert.equal(zh.children[0].attrs['data-id'], 'a');
+  assert.equal(zhNodes.find((n) => n.className === SKIN_MARKET.name).textContent, '阿尔法');
+  assert.equal(zhNodes.find((n) => n.className === SKIN_MARKET.desc).textContent, '查找东西');
+  assert.equal(zhNodes.find((n) => n.className === SKIN_MARKET.letter).textContent, '阿');
+  assert.ok(zhNodes.find((n) => n.className === SKIN_MARKET.meta).textContent.includes('alpha-skill @ Src'));
+
+  const ja = renderMarketCards(doc, [entry], { lang: 'ja-JP' });
+  const jaNodes = walk(ja.children[0]);
+  assert.equal(jaNodes.find((n) => n.className === SKIN_MARKET.name).textContent, 'アルファ');
+  assert.equal(jaNodes.find((n) => n.className === SKIN_MARKET.desc).textContent, 'finds things');
+
+  const en = renderMarketCards(doc, [entry], { lang: 'en' });
+  const enNodes = walk(en.children[0]);
+  assert.equal(enNodes.find((n) => n.className === SKIN_MARKET.name).textContent, 'Alpha');
+  assert.equal(enNodes.find((n) => n.className === SKIN_MARKET.desc).textContent, 'finds things');
+
+  const { i18n: _ignored, ...plain } = entry;
+  const zhMissing = renderMarketCards(doc, [plain], { lang: 'zh' });
+  const missingNodes = walk(zhMissing.children[0]);
+  assert.equal(missingNodes.find((n) => n.className === SKIN_MARKET.name).textContent, 'Alpha');
+  assert.equal(missingNodes.find((n) => n.className === SKIN_MARKET.desc).textContent, 'finds things');
+  assert.equal(entry.displayName, 'Alpha', 'localization must not mutate the raw entry');
+});
+
 test('visual market: CSS pins 4/3/2/1 grid, outer list block, MCP card grid, 4px progress', () => {
   const css = marketSkinCss();
   assert.ok(css.includes('grid-template-columns:repeat(4,minmax(0,1fr))'));

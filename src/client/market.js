@@ -13,11 +13,11 @@
  */
 import { SKIN_MARKET, categoryChips, injectSkinMarketStyles, letterOf, marketViewState, renderCategoryRow, renderMarketHeader, sortEntries } from './visual/skin-market.js'
 import { marketCards } from './market-cards.js'
-import { gridModel } from './market-view.js'
 
 export function createMarketSection(options = {}) {
   const api = options.api
   const t = options.t || {}
+  const lang = options.lang || 'zh'
   const doc = options.document ?? (typeof document !== 'undefined' ? document : null)
   injectSkinMarketStyles(doc)
   /** 进度的轮询间隔：真实环境 400ms 够跟手；单测传 0 免等。 */
@@ -169,6 +169,7 @@ export function createMarketSection(options = {}) {
   function renderList() {
     const entryFor = (id) => state.entries.find((entry) => String(entry.id ?? entry.name) === String(id))
     const handlers = {
+      lang,
       previewLabel: t.marketPreviewInstall || t.marketPreview || 'preview',
       detailLabel: t.marketDetails || 'details',
       retryLabel: t.marketRetry || 'retry',
@@ -206,8 +207,11 @@ export function createMarketSection(options = {}) {
       listBox.replaceChildren(marketCards.renderMarketState(doc, kind, { ...handlers, error: state.error ?? undefined, message: emptyMessage }))
       return
     }
-    const model = gridModel({ entries: state.entries, query: state.query, source: state.source })
-    listBox.replaceChildren(marketCards.renderMarketCards(doc, model, handlers))
+    // Raw state (not a prebuilt model): market-cards localizes each entry for
+    // `lang` before filtering, so search also matches the translated copy.
+    listBox.replaceChildren(marketCards.renderMarketCards(doc, {
+      entries: state.entries, query: state.query, source: state.source,
+    }, handlers))
   }
 
   /** 拉预览（不写盘）。失败也卡片化展示，拦掉不说清是假闸。 */

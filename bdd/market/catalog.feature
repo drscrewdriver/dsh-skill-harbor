@@ -1,11 +1,11 @@
 # @bdd-source: src/market/catalog.js
+# @bdd-anchor: normalizeEntryI18n
 # @bdd-anchor: CATALOG_LIMITS
 # @bdd-anchor: contentSha256
 # @bdd-anchor: sourceLabelOf
 # @bdd-anchor: normalizeEntries
 # @bdd-anchor: buildSourceCatalog
-# @bdd-anchor: aggregateCatalog
-# @bdd-hash: 4c10535681ae
+# @bdd-hash: 804715c8122c
 
 Feature: market/catalog
   作为本仓维护者
@@ -14,7 +14,7 @@ Feature: market/catalog
 
   Scenario: 【现状】market/catalog 的导出面与锚点一致
     Given 源码文件 "src/market/catalog.js" 存在于当前工作树
-    And 其导出面包含 `CATALOG_LIMITS`、`contentSha256`、`sourceLabelOf`、`normalizeEntries`、`buildSourceCatalog`、`aggregateCatalog`
+    And 其导出面包含 `normalizeEntryI18n`、`CATALOG_LIMITS`、`contentSha256`、`sourceLabelOf`、`normalizeEntries`、`buildSourceCatalog`
     When 运行本仓门禁测试（含 bdd-anchors 核对）
     Then 镜像 bdd/market/catalog.feature 的锚点与源码导出一一对应
 

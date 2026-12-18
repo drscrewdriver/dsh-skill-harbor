@@ -5,7 +5,7 @@
 # @bdd-anchor: parseManifest
 # @bdd-anchor: parseTree
 # @bdd-anchor: githubAdapter
-# @bdd-hash: c04d07103e2f
+# @bdd-hash: 83cb34898a05
 
 Feature: market/adapter
   作为本仓维护者

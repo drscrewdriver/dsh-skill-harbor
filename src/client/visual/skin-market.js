@@ -10,6 +10,7 @@
 import { VISUAL, assertNoRawColor } from './tokens.js';
 import { CARD_METRICS, cardHeight } from './card.js';
 import { marketGridRules } from './skin-market-grid.js';
+import { pickLocalized } from './skin-market-i18n.js';
 
 export const SKIN_MARKET_STYLE_ID = 'dshh-v2-skin-market-style';
 
@@ -142,7 +143,8 @@ function skinMarketCardBadge(doc, label, tone) {
 
 export function renderMarketCards(doc, entries, handlers = {}) {
   const grid = skinMarketMk(doc, 'div', SKIN_MARKET.grid);
-  for (const entry of Array.isArray(entries) ? entries : []) {
+  for (const rawEntry of Array.isArray(entries) ? entries : []) {
+    const entry = pickLocalized(rawEntry, handlers.lang ?? 'zh');
     const letter = skinMarketMk(doc, 'span', SKIN_MARKET.letter, letterOf(entry));
     letter.setAttribute('aria-hidden', 'true');
     const card = skinMarketMk(doc, 'div', SKIN_MARKET.card);

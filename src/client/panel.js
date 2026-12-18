@@ -336,7 +336,7 @@ export function createPanel(options = {}) {
   // 拖入区（rc.3）：挂在 overview 顶部；refresh 为函数声明，提升可用
   const dropzone = createDropzone({ api, t, refresh })
   // 市场区（`0.9.0-rc.0`）：只读目录浏览，首次切到该 tab 时才拉
-  const market = createMarketSection({ api, t })
+  const market = createMarketSection({ api, t, lang })
   let marketLoaded = false
   // 统筹区（`0.9.0-rc.7`）：跨 agent 矩阵 + 收编向导；后端路由 0.8.0-rc.0/rc.1 就有，此前前端零入口
   const vault = createVaultSection({ api, t })

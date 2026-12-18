@@ -8,6 +8,7 @@
  */
 import { SKIN_MARKET, clampProgress, letterOf } from './visual/skin-market.js';
 import { gridModel, installPhase } from './market-view.js';
+import { pickLocalized } from './visual/skin-market-i18n.js';
 
 export const marketCards = (() => {
   function marketCardsAppend(parent, child) {
@@ -44,7 +45,15 @@ export const marketCards = (() => {
 
   /** `input` may be a gridModel result ({cards}) or a raw market state ({entries,...}). */
   function renderMarketCards(doc, input, handlers = {}) {
-    const model = input && Array.isArray(input.cards) ? input : gridModel(input ?? {});
+    let model = input;
+    if (!model || !Array.isArray(model.cards)) {
+      const state = input ?? {};
+      const lang = handlers.lang ?? state.lang ?? 'zh';
+      const entries = Array.isArray(state.entries)
+        ? state.entries.map((entry) => pickLocalized(entry, lang))
+        : [];
+      model = gridModel({ ...state, entries });
+    }
     const cards = Array.isArray(model.cards) ? model.cards : [];
     if (cards.length === 0) {
       return renderMarketState(doc, 'empty', {
