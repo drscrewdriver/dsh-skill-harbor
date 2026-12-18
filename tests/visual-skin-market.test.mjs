@@ -126,18 +126,35 @@ test('visual market: cards carry letter/name/badges/desc/install/progress and cl
   assert.equal(updateCardProgress(cards2.children[0], 999), 100);
 });
 
-test('visual market: CSS pins grid 3/2/1, 4px progress, 15-600 name and line clamp', () => {
+test('visual market: CSS pins 4/3/2/1 grid, outer list block, MCP card grid, 4px progress', () => {
   const css = marketSkinCss();
-  assert.ok(css.includes('grid-template-columns:repeat(3,minmax(0,1fr))'));
-  assert.ok(css.includes('@container (max-width:959px)'));
-  assert.ok(css.includes('@container (max-width:639px)'));
+  assert.ok(css.includes('grid-template-columns:repeat(4,minmax(0,1fr))'));
+  assert.ok(css.includes('@container (max-width:1199px)'));
+  assert.ok(css.includes('@container (max-width:899px)'));
+  assert.ok(css.includes('@container (max-width:599px)'));
+  assert.ok(css.includes('@media (max-width:1199px)'));
+  assert.ok(css.includes('@media (max-width:899px)'));
+  assert.ok(css.includes('@media (max-width:599px)'));
+  assert.ok(css.includes('@supports not (container-type:inline-size)'));
+  assert.ok(css.includes(`.${SKIN_MARKET.root} .dshh-market-list{display:block;width:100%;min-width:0}`));
+  assert.ok(!css.includes(`.${SKIN_MARKET.root} .dshh-market-list, .${SKIN_MARKET.grid}`), 'outer list no longer nested in the grid selector');
+  assert.ok(css.includes(`.${SKIN_MARKET.grid}, .${SKIN_MARKET.root} .dshh-market-installs.${SKIN_MARKET.grid}{display:grid`));
+  assert.ok(css.includes(`.${SKIN_MARKET.card}{box-sizing:border-box;position:relative;display:grid;grid-template-columns:36px minmax(0,1fr)`));
+  assert.ok(css.includes('grid-template-rows:auto auto auto auto minmax(0,1fr) auto'));
+  assert.ok(css.includes(`.${SKIN_MARKET.letter}{box-sizing:border-box;grid-column:1;grid-row:1 / span 2`));
+  assert.ok(css.includes(`.${SKIN_MARKET.name}{grid-column:2;grid-row:1`));
+  assert.ok(css.includes(`.${SKIN_MARKET.meta}{grid-column:2;grid-row:2`));
+  assert.ok(css.includes(`.${SKIN_MARKET.desc}{grid-column:1/-1;grid-row:3`));
+  assert.ok(css.includes(`.${SKIN_MARKET.badges}{grid-column:1/-1;grid-row:4`));
+  assert.ok(css.includes(`.${SKIN_MARKET.install}{box-sizing:border-box;grid-column:1/-1;grid-row:5`));
+  assert.ok(css.includes(`.${SKIN_MARKET.actions}{grid-column:1/-1;grid-row:5`));
+  assert.ok(css.includes(`.${SKIN_MARKET.progress}{box-sizing:border-box;grid-column:1/-1;grid-row:6`));
   assert.ok(css.includes('height:4px'));
   assert.ok(css.includes('font-size:15px;font-weight:600'));
   assert.ok(css.includes('-webkit-line-clamp:2'));
   assert.ok(css.includes('content:attr(data-letter)'));
   assert.ok(css.includes('transition:width 200ms'));
   assert.ok(css.includes('@media (prefers-reduced-motion:reduce)'));
-  assert.ok(css.includes(`.${SKIN_MARKET.actions}`) && css.includes('margin-top:auto'));
   assert.ok(css.includes(`.${SKIN_MARKET.detail}:focus-visible`));
   assert.ok(css.includes(`.${SKIN_MARKET.state}{grid-column:1/-1`));
   assert.ok(css.includes(`.${SKIN_MARKET.skeleton}{height:132px;min-height:132px;max-height:132px`));

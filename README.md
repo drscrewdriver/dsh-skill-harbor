@@ -6,7 +6,7 @@ DSH 技能管理面板插件：**技能发现 / 遮蔽判定 / 审计 / 拖入�
 
 语言：[中文](./README.md) · [English](#english-summary)
 
-> 当前 npm latest 为 `0.9.94`（rc 通道 `0.9.94-rc.1`），逐切片记录见 [CHANGELOG](CHANGELOG.md)。证据层、管理面、预算/审计、禁用语义（`.disabled/` 隔离）、拖入地址安装（link/copy）、统筹 Vault 收编均已落；市场线已可**预览 / 安装 / 检查更新 / 按台账卸载**（两段式 preview→apply，远程安装带进度与取消）；面板自 `0.9.71` 起为一整页五页签，`0.9.72`–`0.9.76` 补齐窄屏、引导、提示与键盘导航；`0.9.80`–`0.9.93` 落地设计系统 v2（令牌/原语/卡片/行/状态/头部/抽屉 + 市场/已安装/矩阵/诊断条皮肤 + 动效/暗色对等/图标集）；`0.9.94` 把技能市场列表与已安装台账改为 **3/2/1 卡片网格**（字母块 / 名称 / meta / 徽标 / 2 行描述 / 详情 + 预览安装 / 4px 进度），并补 **6 张同高骨架卡**、可重试错误、刷新 / 加源空态与已安装禁用。
+> 当前 npm latest 为 `0.9.95`（rc 通道 `0.9.95-rc.1`），逐切片记录见 [CHANGELOG](CHANGELOG.md)。证据层、管理面、预算/审计、禁用语义（`.disabled/` 隔离）、拖入地址安装（link/copy）、统筹 Vault 收编均已落；市场线已可**预览 / 安装 / 检查更新 / 按台账卸载**（两段式 preview→apply，远程安装带进度与取消）；面板自 `0.9.71` 起为一整页五页签，`0.9.72`–`0.9.76` 补齐窄屏、引导、提示与键盘导航；`0.9.80`–`0.9.93` 落地设计系统 v2（令牌/原语/卡片/行/状态/头部/抽屉 + 市场/已安装/矩阵/诊断条皮肤 + 动效/暗色对等/图标集）；`0.9.94` 把技能市场列表与已安装台账改为 **3/2/1 卡片网格**（字母块 / 名称 / meta / 徽标 / 2 行描述 / 详情 + 预览安装 / 4px 进度），并补 **6 张同高骨架卡**、可重试错误、刷新 / 加源空态与已安装禁用；`0.9.95` 让外层列表退出 grid，市场改 **4/3/2/1** 响应式列宽，并把卡片头部对齐 MCP 市场（36px 字母块 + 名称/meta 两行、2 行描述、底部详情 / 预览安装）。
 
 ## 安装
 
@@ -37,6 +37,7 @@ dsh plugin --profile <name> add dsh-skill-harbor
 | `0.9.70`–`0.9.71` | **入口与整页装配**：`locale-seat.js` 绑定宿主 locale（服务缺席不抛）+ `page.js` 把页头、五页签、列表、抽屉、诊断条装成一页 | ✅ 已发布 |
 | `0.9.72`–`0.9.76` | **窄屏与导航补充**：分类胶囊（`chips.js`，计数由当前行集算）/ 窄屏装配（`responsive.js`，容器查询 + `@supports` 回退）/ 提示条（`toast.js`，队列上限 3 + hover/focus 暂停）/ 首屏引导（`guide.js`，跳过记忆）/ 键盘层（`keyboard.js`，搜索快捷键 + Esc 关层） | ✅ 已发布 |
 | `0.9.94` | **技能市场卡片化**：`market-cards.js` 字母块/名称/meta/徽标/2 行描述/详情+预览安装/4px 进度；6 张同高骨架卡、可重试错误、刷新/加源空态；`market.js` 接入 `gridModel/installPhase` 且已安装台账卡片化；10 语词条补齐 | ✅ 已发布 |
+| `0.9.95` | **市场网格与卡片对齐**：外层 `.dshh-market-list` 退出 grid（`display:block`）；内层 `.dshh_v2_market_grid` 默认 4 列、1199/899/599 三档降列 + `@supports` 回退；卡片改 CSS Grid 重排（36px 字母块、名称/meta 两行、2 行描述、徽标、底部详情/预览安装、132px 同高） | ✅ 已发布 |
 
 发布粒度：每个可独立自证的增量一个 rc，**逐版走一遍 tag + GitHub Release + npm publish**（不合并、不事后补号）。完整节点见 `docs/RELEASE-PLAN.md` 与 `docs/RELEASE.md`。
 
@@ -66,13 +67,13 @@ MIT
 
 ## English summary
 
-DSH skills-harbor plugin: one page with five tabs (overview / market / installed / vault / settings) plus a scope-aware status bar and a details drawer. It reads the skill roots the host reports, marks shadowed skills, keeps an audit trail, installs dragged URLs as link or copy, and drives the market line through a two-step `preview → apply` flow with per-file bookkeeping, update checks and cancelable long jobs. Since `0.9.94` the market list and installed ledger render as a responsive 3/2/1 card grid (letter block, name, meta with version/license/source, badges, two-line description, Details + Preview install, 4px progress), with six equal-height skeleton cards, a retryable error state, refresh/add-source empty hints, and disabled previews for installed entries.
+DSH skills-harbor plugin: one page with five tabs (overview / market / installed / vault / settings) plus a scope-aware status bar and a details drawer. It reads the skill roots the host reports, marks shadowed skills, keeps an audit trail, installs dragged URLs as link or copy, and drives the market line through a two-step `preview → apply` flow with per-file bookkeeping, update checks and cancelable long jobs. Since `0.9.94` the market list and installed ledger render as a responsive 3/2/1 card grid (letter block, name, meta with version/license/source, badges, two-line description, Details + Preview install, 4px progress), with six equal-height skeleton cards, a retryable error state, refresh/add-source empty hints, and disabled previews for installed entries. Since `0.9.95` the outer market list no longer participates in the grid, the inner grid defaults to four columns (three at `max-width:1199px`, two at `899px`, one at `599px`, with an `@supports` fallback), and each card re-lays its existing children as a CSS Grid MCP-style header: a 36px letter block across the first two rows, name/meta beside it, a two-line description, badges, and a bottom Details / Preview-install action row at a 132px minimum height.
 
 - Entry: `src/client.js` mounts the seat; `src/client/seat.js` registers the panel and falls back to the footer button when the host line has no panellist slot.
 - Page: `src/client/page.js` assembles shell, tabs, list, drawer and status bar from the smaller modules shipped in `0.9.60`–`0.9.76`.
 - Copy: ten UI languages live in `src/client/locales.js` (`zh, en, ja, ko, fr, de, it, ru, es, pt`); missing keys fall back to the key itself and never throw.
 - Releases: one source file = one BDD mirror = one version slice; `scripts/bdd-ladder.json` is the only mapping, and `npm test` also checks that ladder against `CHANGELOG.md`.
-- Visual v2: design tokens/primitives/card/row/states/header/drawer (`0.9.80`–`0.9.86`) plus market/installed/vault/status skins, unified motion, dark parity and icon set (`0.9.87`–`0.9.93`), then market card/state rendering (`0.9.94`); six visual-v2 screenshots live in `docs/screenshots/visual-v2/`.
+- Visual v2: design tokens/primitives/card/row/states/header/drawer (`0.9.80`–`0.9.86`) plus market/installed/vault/status skins, unified motion, dark parity and icon set (`0.9.87`–`0.9.93`), then market card/state rendering (`0.9.94`) and the 4/3/2/1 market grid with aligned card headers (`0.9.95`); six visual-v2 screenshots live in `docs/screenshots/visual-v2/`.
 
 
 ## 视觉留档（真宿主截图）

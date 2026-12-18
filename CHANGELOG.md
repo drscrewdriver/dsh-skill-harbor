@@ -1,3 +1,12 @@
+## 0.9.95 — 2026-12-18
+
+**技能市场网格与卡片对齐：外层列表退出 grid，内层 4/3/2/1 列，卡片按 MCP 市场样式重排。**
+
+- `src/client/visual/skin-market-grid.js`（本切片源文件）：新增 `marketGridRules()`，产出外层 `.dshh-market-list` 的 `display:block;width:100%`、内层 `.dshh_v2_market_grid`（含已安装台账）的 `repeat(4,minmax(0,1fr))` 默认列，以及 `max-width:1199px`→3 列、`899px`→2 列、`599px`→1 列三档 `@container` 降列和 `@supports not (container-type:inline-size)` 同断点回退；`src/client/visual/skin-market.js` 在列表/卡片段与断点段各调用一次，输出顺序不变。
+- 卡片用 CSS Grid 重排既有子节点：36px 字母块跨两行 + 右侧名称/meta 两行头部、2 行描述、徽标、底部「详情 / 预览安装」操作；`min-height:132px`、`padding:14px 16px`、hover 用 interactive-bg-hover + border-l2 + elevation.e1、focus-visible 统一环。
+- 修复两层 grid 嵌套把内层卡片压到约 160px 的缺陷；headless Chromium 实测：容器 1640 首行 4 卡（卡宽 401）、1000（≈1280 窗口）3 卡（325）、620 两卡，内层 grid 与外层 listBox 同宽（ratio 1.000）。
+- B 切片：BDD 镜像 `bdd/client/visual/skin-market-grid.feature` 对应 `src/client/visual/skin-market-grid.js`。
+
 ## 0.9.94-rc.1 — 2026-12-17
 
 - 预发布：BDD 镜像 `bdd/client/market-cards.feature` 与本切片同 commit；正式版为同构建双发。
