@@ -189,6 +189,44 @@ test('选定单源不受预算限制；refresh=1 一次扫全表', async () => {
   assert.equal(all.body.sources.filter(s => s.deferred === true).length, 0)
 })
 
+test('冷源超过等待预算：先回 warming 不卡死，后台抓完下一趟直接出条目', async () => {
+  const config = tempConfig()
+  const source = makeSource({ owner: 'acme', repo: 'slow', ref: 'main', commitSha: SHA })
+  writeSources(config, [source])
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const calls = []
+  const answer = async (url) => {
+    if (url.endsWith('.dsh/skills.json')) {
+      const body = JSON.stringify({ skills: [{ name: 'slow-skill', path: 'skills/slow' }] })
+      return { ok: true, status: 200, url, headers: { get: () => String(body.length) }, arrayBuffer: async () => owned(body) }
+    }
+    const body = '---\nname: slow-skill\ndescription: 慢源技能\n---\n\n正文\n'
+    return { ok: true, status: 200, url, headers: { get: () => String(body.length) }, arrayBuffer: async () => owned(body) }
+  }
+  const fetchImpl = async (url) => { calls.push(url); await gate; return answer(url) }
+  const handlers = createMarketHandlers({ config, logger: { warn() {} }, fetchImpl, firstScreenWaitMs: 20 })
+
+  const started = Date.now()
+  const first = await call(handlers.catalog, '/market/catalog')
+  assert.equal(first.status, 200)
+  assert.ok(Date.now() - started < 1000, '请求不能被慢源拖到客户端超时')
+  assert.equal(first.body.warming, true, '没抓完必须明确告诉客户端还在扫')
+  assert.deepEqual(first.body.deferred, [source.id])
+  assert.equal(first.body.sources[0].warming, true)
+  assert.equal(first.body.sources[0].deferred, true)
+  assert.equal(first.body.entries.length, 0)
+
+  release()
+  let second = await call(handlers.catalog, '/market/catalog')
+  if (second.body.warming === true) second = await call(handlers.catalog, '/market/catalog')
+  assert.equal(second.body.warming, false, '后台构建完成后不该再报 warming')
+  assert.deepEqual(second.body.deferred, [])
+  assert.equal(second.body.entries.length, 1)
+  assert.equal(second.body.entries[0].name, 'slow-skill')
+  assert.equal(calls.filter(url => url.endsWith('.dsh/skills.json')).length, 1, '续等请求必须共用同一趟在途构建')
+})
+
 // ---------------------------------------------------------------- 抓取并发
 /** manifest 源的 6 条条目；乱序完成（第 i 条延迟 (6-i)*2ms）以暴露顺序依赖。 */
 function poolHarness(concurrency) {

@@ -22,6 +22,9 @@ export function createMarketSection(options = {}) {
   injectSkinMarketStyles(doc)
   /** 进度的轮询间隔：真实环境 400ms 够跟手；单测传 0 免等。 */
   const pollMs = Number.isFinite(options.pollMs) ? options.pollMs : 400
+  /** 冷源仍在后台扫描时，下一趟自动续等的间隔。 */
+  const warmPollMs = Number.isFinite(options.warmPollMs) ? options.warmPollMs : 1200
+  let warmTimer = null
 
   const state = {
     loading: false,
@@ -34,6 +37,7 @@ export function createMarketSection(options = {}) {
     deferred: [],
     rejected: [],
     error: null,
+    warming: false,
     takenAt: 0,
     detail: null,
     detailLoading: false,
@@ -201,7 +205,8 @@ export function createMarketSection(options = {}) {
       onRefresh: () => { void load({ refresh: true }) },
       onAddSource: typeof options.onAddSource === 'function' ? options.onAddSource : undefined,
     }
-    const kind = marketViewState({ entries: state.entries, loading: state.loading, error: state.error })
+    // warming 时请求虽然回来了，目录仍在后台扫：继续显示加载态（已有部分条目则照常显示）。
+    const kind = marketViewState({ entries: state.entries, loading: state.loading || state.warming, error: state.error })
     if (kind !== 'ready') {
       const emptyMessage = kind === 'empty' ? `${t.marketEmpty || '—'} ${t.marketEmptyHint || ''}`.trim() : undefined
       listBox.replaceChildren(marketCards.renderMarketState(doc, kind, { ...handlers, error: state.error ?? undefined, message: emptyMessage }))
@@ -549,7 +554,9 @@ export function createMarketSection(options = {}) {
    * 能不能关——本函数自己吞异常从不抛，若只回 undefined 就等于永远算成功。
    */
   async function load(opts = {}) {
+    if (warmTimer !== null) { clearTimeout(warmTimer); warmTimer = null }
     state.loading = true
+    state.warming = false
     state.error = null
     state.query = search.value || ''
     state.source = sourceSel.value || ''
@@ -562,6 +569,7 @@ export function createMarketSection(options = {}) {
       state.deferred = got.deferred ?? []
       state.rejected = got.rejected ?? []
       state.takenAt = got.takenAt ?? 0
+      state.warming = got.warming === true
       state.loading = false
       renderToolbar()
       renderStatus()
@@ -569,13 +577,25 @@ export function createMarketSection(options = {}) {
       renderDetail()
       // 台账区跟着目录走（卸载后两边必须一致，不单独加刷新钮）
       await loadInstalls()
+      if (state.warming) scheduleWarmPoll()
       return true
     } catch (error) {
       state.loading = false
+      state.warming = false
       state.error = error.message
       renderList()
       return false
     }
+  }
+
+  /** 服务端冷源扫描尚未收齐：过一会儿再拉一次，直到 warming 消失。 */
+  function scheduleWarmPoll() {
+    if (warmTimer !== null) return
+    warmTimer = setTimeout(() => {
+      warmTimer = null
+      if (doc && node.isConnected === false) return
+      void load()
+    }, warmPollMs)
   }
 
   return { node, load, state, loadInstalls, checkUpdates }

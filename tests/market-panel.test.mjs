@@ -385,3 +385,31 @@ test('下拉选源即重拉（单源服务端不受首屏预算限制）', async
 
   assert.deepEqual(findCall(h, 'catalog').at(-1), { q: '', source: ENTRY.sourceId, refresh: false })
 })
+
+test('服务端仍在扫描冷源（warming）：保持加载态并自动续等，下一趟出卡后停下', async () => {
+  const h = harness(null, { warmPollMs: 1 })
+  let catalogCalls = 0
+  h.api.marketCatalog = async () => {
+    catalogCalls += 1
+    if (catalogCalls === 1) {
+      return {
+        entries: [], warming: true, deferred: [ENTRY.sourceId], rejected: [], takenAt: 1,
+        sources: [{ id: ENTRY.sourceId, label: 'acme/skills', hit: false, deferred: true, warming: true, entries: 0 }],
+      }
+    }
+    return { ...OK_PAYLOAD, warming: false, deferred: [] }
+  }
+
+  await h.section.load()
+  assert.equal(h.section.state.loading, false)
+  assert.equal(h.section.state.warming, true)
+  assert.ok(nodes(listOf(h)).some(n => n.attrs?.['data-skeleton'] === 'card'), '冷源仍在扫时不能把骨架屏换成空态')
+
+  for (let i = 0; i < 100 && catalogCalls < 2; i += 1) await new Promise(resolve => setTimeout(resolve, 2))
+  assert.equal(catalogCalls, 2, 'warming 消失前应自动续等下一趟')
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(h.section.state.warming, false)
+  assert.equal(h.section.state.entries.length, 1)
+  assert.ok(JSON.stringify(listOf(h)).includes('Foo'), '第二趟应渲染真实卡片')
+  assert.equal(catalogCalls, 2, 'warming 消失后不能继续空转轮询')
+})

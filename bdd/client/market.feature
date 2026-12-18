@@ -1,6 +1,6 @@
 # @bdd-source: src/client/market.js
 # @bdd-anchor: createMarketSection
-# @bdd-hash: 05f13980dcbd
+# @bdd-hash: f75363869a44
 
 Feature: client/market
   作为本仓维护者

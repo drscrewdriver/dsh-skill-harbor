@@ -50,6 +50,7 @@ import {
 import {
   createJob, getJob, listJobs, stageJob, finishJob, requestCancel, throwIfCanceled, JobCanceled,
 } from '../market/jobs.js'
+import { CATALOG_WARM_WAIT_MS, createCatalogBuildPool, waitForCatalogBuilds } from '../market/catalog-warming.js'
 
 /** 预览 token 有效期：过期就让用户重新预览，不给「隔很久再点」放行。 */
 const PREVIEW_TTL_MS = 5 * 60 * 1000
@@ -137,9 +138,23 @@ export function createMarketHandlers(deps) {
   const { config, logger } = deps
   const fetchImpl = deps.fetchImpl ?? globalThis.fetch
   const now = deps.now ?? (() => Date.now())
+  const firstScreenWaitMs = Number.isFinite(deps.firstScreenWaitMs) ? deps.firstScreenWaitMs : CATALOG_WARM_WAIT_MS
 
   /** 有 fetchImpl 才允许真联网（测试注入桩，或宿主环境有 fetch）。 */
   const canFetch = typeof fetchImpl === 'function'
+
+  /** 同一源的并发请求共用一趟构建：成功后写缓存，失败结果由调用方记入 sources[]。 */
+  const catalogBuilds = createCatalogBuildPool({
+    build: source => buildSourceCatalog(source, { fetchImpl, limits: deps.limits, now }),
+    onSuccess(source, built) {
+      writeCatalogCache(config, source, built, { now: now() })
+      diag(config, { action: 'market-catalog', source: source.id, label: sourceLabelOf(source), ok: true, via: built.via, entries: built.entries.length, fetches: built.fetches })
+    },
+    onFailure(source, built) {
+      logger?.warn?.('[dsh-skill-harbor] market catalog fetch failed', sourceLabelOf(source), built.reason)
+      diag(config, { action: 'market-catalog', source: source.id, label: sourceLabelOf(source), ok: false, reason: built.reason })
+    },
+  })
 
   async function catalog(req, res) {
     const url = new URL(req.url ?? '/', 'http://localhost')
@@ -179,6 +194,8 @@ export function createMarketHandlers(deps) {
 
     const groups = []
     const listed = []
+    const pendingBuilds = []
+    let warming = false
 
     for (const source of targets) {
       const label = sourceLabelOf(source)
@@ -204,22 +221,35 @@ export function createMarketHandlers(deps) {
         listed.push({ id: source.id, label, hit: false, builtin: source.builtin === true, error: 'fetch-unavailable' })
         continue
       }
-      const built = await buildSourceCatalog(source, { fetchImpl, limits: deps.limits, now })
-      if (!built.ok) {
-        logger?.warn?.('[dsh-skill-harbor] market catalog fetch failed', label, built.reason)
-        listed.push({ id: source.id, label, hit: false, builtin: source.builtin === true, error: built.reason })
-        diag(config, { action: 'market-catalog', source: source.id, label, ok: false, reason: built.reason })
-        continue
+      // 冷源不再让整趟请求逐源等到抓完：全部先开跑，最多等 firstScreenWaitMs，
+      // 没跑完的标 warming 由客户端下一趟接上（抓取本身继续，完成后照常写缓存）。
+      const slot = listed.length
+      listed.push(null)
+      pendingBuilds.push({ source, label, run: catalogBuilds.start(source), slot })
+    }
+
+    if (pendingBuilds.length > 0) {
+      await waitForCatalogBuilds(pendingBuilds.map(item => item.run), firstScreenWaitMs)
+      for (const { source, label, run, slot } of pendingBuilds) {
+        if (!run.settled) {
+          warming = true
+          deferred.add(source.id)
+          listed[slot] = { id: source.id, label, hit: false, builtin: source.builtin === true, deferred: true, warming: true, entries: 0 }
+          continue
+        }
+        const built = run.result
+        if (!built.ok) {
+          listed[slot] = { id: source.id, label, hit: false, builtin: source.builtin === true, error: built.reason }
+          continue
+        }
+        groups.push({ source, entries: built.entries, fetchedAt: built.fetchedAt })
+        listed[slot] = {
+          id: source.id, label, hit: false, builtin: source.builtin === true,
+          via: built.via, cacheAgeMs: 0, fetchedAt: built.fetchedAt,
+          entries: built.entries.length, fetches: built.fetches,
+          truncated: built.truncated, dropped: built.dropped,
+        }
       }
-      writeCatalogCache(config, source, built, { now: now() })
-      groups.push({ source, entries: built.entries, fetchedAt: built.fetchedAt })
-      listed.push({
-        id: source.id, label, hit: false, builtin: source.builtin === true,
-        via: built.via, cacheAgeMs: 0, fetchedAt: built.fetchedAt,
-        entries: built.entries.length, fetches: built.fetches,
-        truncated: built.truncated, dropped: built.dropped,
-      })
-      diag(config, { action: 'market-catalog', source: source.id, label, ok: true, via: built.via, entries: built.entries.length, fetches: built.fetches })
     }
 
     // 孤儿缓存只在显式刷新时清理（默认 GET 不删盘）
@@ -256,6 +286,7 @@ export function createMarketHandlers(deps) {
       sources: listed,
       // 首屏被押后的源：面板据此提示「还有 N 个源待扫」，用户点下拉即单扫那个源
       deferred: [...deferred],
+      warming,
       firstScreenSources: FIRST_SCREEN_SOURCES,
       builtinCount: DEFAULT_SOURCES.length,
       rejected: [...rejected.map(x => ({ scope: 'source', reason: x.reason })), ...listed.filter(x => x.error).map(x => ({ scope: 'fetch', sourceId: x.id, reason: x.error }))],
@@ -805,4 +836,3 @@ export function createMarketHandlers(deps) {
 function sha256Of(text) {
   return createHash('sha256').update(String(text ?? ''), 'utf8').digest('hex')
 }
-

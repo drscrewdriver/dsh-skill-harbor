@@ -1,3 +1,16 @@
+## 0.9.97-rc.1 — 2026-12-18
+
+- 预发布：BDD 镜像 `bdd/market/catalog-warming.feature` 与本切片同 commit；正式版为同构建双发。
+
+## 0.9.97 — 2026-12-18
+
+**技能市场冷缓存续等：GitHub 慢源不再把首屏卡在骨架屏直到 30 秒超时。**
+
+- `src/market/catalog-warming.js`（本切片源文件）：新增 `createCatalogBuildPool` / `waitForCatalogBuilds` / `CATALOG_WARM_WAIT_MS`（8s）。同一源（id + commitSha）的并发请求共用一趟抓取；请求最多等 8 秒，未完成的构建继续在后台跑完并写缓存，后续请求直接接上同一 run。
+- `src/routes/market.js`：首屏按预算选中的冷源改为并发启动并经过构建池/截止等待；响应新增 `warming`，未落定的源标 `deferred + warming`，已落定的源照常带条目返回；缓存、diag 与失败分支语义不变。
+- `src/client/market.js`：`state.warming` 保持加载态（已有部分条目则正常显示卡片）；`warming=true` 时按 `warmPollMs` 自动续拉，直到服务端收齐后停止；离屏（`isConnected=false`）不续等。
+- 测试：`tests/market-defaults.test.mjs` 增慢源门闩用例（请求 <1s 返回 warming、后台完成后续等拿到条目、manifest 只抓一趟）；`tests/market-panel.test.mjs` 增 warming 自动续等/停止断言；node --test 658 passed、lint 0 errors、build 绿。
+- 真机取证：webfarm 0.3.0-rc.2 清空 harbor 缓存后打开市场，冷源分三批到货，卡片数 0→35→60→100→122 自动填充，最终状态行 `条目: 122 · 来源: 5 · 缓存: 3m`，无 30 秒超时/错误态（`.tmp/farm-warmfix-{mid,final}.png`）。
 ## 0.9.96-rc.1 — 2026-12-18
 
 - 预发布：BDD 镜像 `bdd/client/visual/skin-market-i18n.feature` 与本切片同 commit；正式版为同构建双发。
