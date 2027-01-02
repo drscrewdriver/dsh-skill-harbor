@@ -1,3 +1,8 @@
+## 0.10.0 — 2027-01-02
+
+- **`dsh.dataDirs` 协议 v2 声明**：`package.json` 的 `dsh` 字段新增机器可读数据目录声明 `dsh-skill-harbor-data`（`root: "dshHome"`、`path: "skill-harbor"`、`role: "config"`，排除 `diag*.jsonl` 诊断日志），使备份/迁移/同步工具可自动发现技能库、市场缓存、来源与设置数据。仅静态元数据，不新增运行时依赖，不改存储逻辑。
+- 验证：`dsh-data-dirs validate` ok（v2，1 area，0 error / 0 warning）；typecheck / lint / test / build 全绿。
+
 ## 0.9.102 — 2026-12-29
 
 **0.4.0-rc.1 认证闸声明面更新（`<0.5.0-0`）。**
